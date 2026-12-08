@@ -43,7 +43,8 @@ export class ApiProblemError extends Error {
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15_000,
+  // Allow the first request to wake a sleeping free-tier backend.
+  timeout: 90_000,
   headers: { Accept: "application/json" },
 });
 

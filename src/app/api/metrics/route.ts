@@ -3,6 +3,7 @@ import { API_UPSTREAM_URL } from "@/lib/api";
 import { buildSystemMetrics, parsePrometheus } from "@/lib/metrics";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 /**
  * Server-side bridge to the backend's Prometheus endpoint.
@@ -15,7 +16,7 @@ export async function GET() {
   try {
     const response = await fetch(`${origin}/actuator/prometheus`, {
       cache: "no-store",
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(60_000),
     });
 
     if (!response.ok) {

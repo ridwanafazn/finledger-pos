@@ -47,3 +47,6 @@ Thumbs.db
 # misc
 *.pem
 .vercel
+
+.vercel
+.env*

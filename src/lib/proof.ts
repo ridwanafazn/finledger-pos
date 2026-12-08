@@ -185,13 +185,15 @@ async function ensureProofAccounts(): Promise<void> {
   );
 }
 
-function localDateTime(date: Date): string {
+function utcDateTime(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
+  // The backend stores LocalDateTime in UTC. Sending browser-local time makes
+  // newly created vouchers look like they start hours in the future.
   return [
-    date.getFullYear(),
-    pad(date.getMonth() + 1),
-    pad(date.getDate()),
-  ].join("-") + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    date.getUTCFullYear(),
+    pad(date.getUTCMonth() + 1),
+    pad(date.getUTCDate()),
+  ].join("-") + `T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
 }
 
 /**
@@ -202,8 +204,8 @@ export async function runConcurrencyBurst(): Promise<ConcurrencyBurst> {
   await ensureProofAccounts();
 
   const now = Date.now();
-  const startsAt = localDateTime(new Date(now - 60 * 60 * 1_000));
-  const endsAt = localDateTime(new Date(now + 60 * 60 * 1_000));
+  const startsAt = utcDateTime(new Date(now - 60 * 60 * 1_000));
+  const endsAt = utcDateTime(new Date(now + 60 * 60 * 1_000));
 
   const { data: created } = await api.post<VoucherResponse>("/vouchers", {
     code: `PROOF-${now}`,

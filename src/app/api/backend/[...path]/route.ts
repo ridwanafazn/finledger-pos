@@ -4,6 +4,8 @@ const UPSTREAM =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
 
 export const dynamic = "force-dynamic";
+// Railway Free can take ~45-60s to wake from sleep.
+export const maxDuration = 300;
 
 const HOP_BY_HOP = [
   "connection",
@@ -14,6 +16,7 @@ const HOP_BY_HOP = [
   "trailer",
   "transfer-encoding",
   "upgrade",
+  "expect",
 ];
 
 /**
@@ -55,13 +58,14 @@ async function proxy(
   let upstream: Response;
   try {
     upstream = await fetch(target, init);
-  } catch {
+  } catch (error) {
+    console.error("[proxy] upstream fetch failed", error);
     return Response.json(
       {
         type: "about:blank",
         title: "Backend tidak dapat dihubungi",
         status: 502,
-        detail: `Tidak ada respons dari ${UPSTREAM}.`,
+        detail: "Tidak ada respons dari backend. Coba lagi beberapa saat.",
         errorCode: "UPSTREAM_UNREACHABLE",
       },
       { status: 502, headers: { "content-type": "application/problem+json" } },
