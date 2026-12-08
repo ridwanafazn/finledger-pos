@@ -73,6 +73,23 @@
   animation: page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* One staggered entrance on load; set --rise-delay per element. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-rise {
+  animation: rise 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--rise-delay, 0ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-page-in {
     animation: none !important;
