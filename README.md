@@ -80,7 +80,7 @@ zledger-pos/
 │   │   └── api/backend/     # same-origin proxy to the FinLedger Engine
 │   ├── components/
 │   │   ├── account/         # profile panel
-│   │   ├── audit/           # dark ledger panel
+│   │   ├── audit/           # ledger panel (light)
 │   │   ├── kiosk/           # header, wallet, catalog, cart, checkout
 │   │   ├── layout/          # shell, bottom tabs, brand
 │   │   ├── providers/       # wallet context

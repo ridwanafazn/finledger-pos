@@ -23,7 +23,7 @@ Aturan tetap:
 | 3 | Kiosk — Wallet & Checkout | Katalog, keranjang, saldo, checkout multi-tender | Selesai |
 | 4 | Idempotency Stress Test | Fire 5x dengan satu key | Selesai (di `/proof`) |
 | 5 | Ledger Audit | Tabel light, flash, refresh | Selesai |
-| 6 | Redeem, Polish & QA | Redeem, state, responsif, README | Selesai (redeem di `/proof`) |
+| 6 | Redeem, Polish & QA | Redeem, state, responsif, README | Sebagian (redeem selesai di kiosk; audit state dan aksesibilitas belum) |
 
 **Total: 6 fase inti.** Auth JWT sudah termasuk di Fase 1 karena seluruh endpoint ledger dilindungi `bearerAuth`.
 
@@ -97,14 +97,16 @@ Aturan tetap:
 
 **Tujuan:** membuktikan backend tidak double-charge.
 
-- [ ] Tombol `Simulate Bad Network (Fire 5x)`.
-- [ ] Satu `X-Idempotency-Key` dibuat sekali, dipakai untuk 5 request identik via `Promise.allSettled`.
-- [ ] Panel hasil: index, status, durasi (ms), `errorCode` bila gagal.
-- [ ] Tombol terkunci selama proses; tidak bisa di-spam.
+> Dibangun sebagai tab Idempotency di `/proof`, bukan panel di kiosk.
+
+- [x] Tombol untuk mengirim lima request identik.
+- [x] Satu `X-Idempotency-Key` dibuat sekali, dipakai untuk 5 request identik via `Promise.allSettled`.
+- [x] Panel hasil: index, status, durasi (ms), `errorCode` bila gagal.
+- [x] Tombol terkunci selama proses; tidak bisa di-spam.
 - [ ] Setelah selesai: refetch saldo **sekali**, refetch audit **sekali**, verifikasi tidak ada duplikat.
 - [ ] Tidak ada klaim "cached" kecuali backend memberi penanda replay.
 
-**Deliverable:** `src/components/kiosk/StressTestPanel.tsx`, `src/lib/stress-test.ts`.
+**Deliverable:** `src/components/proof/idempotency-lab.tsx`, `src/lib/proof.ts`.
 **DoD:** 5 request terkirim, saldo berubah tepat satu kali, audit tidak duplikat, UI menampilkan kelima hasil.
 
 ---
@@ -131,10 +133,10 @@ Aturan tetap:
 
 **Tujuan:** menutup sisa fitur dan merapikan kualitas.
 
-- [ ] `GET /vouchers?activeOnly=true` → daftar voucher dengan `remainingQuota`.
-- [ ] `POST /vouchers/{voucherId}/redeem` (body `{ ownerId }` + header key) dengan dialog konfirmasi.
-- [ ] Alternatif: `POST /ledger/redeem?ownerId=&voucherId=&points=&idempotencyKey=`.
-- [ ] Hasil redeem jelas (sukses/gagal), saldo & audit ikut refresh.
+- [x] `GET /vouchers?activeOnly=true` → daftar voucher dengan `remainingQuota`.
+- [x] `POST /vouchers/{voucherId}/redeem` (body `{ ownerId }` + header key).
+- [ ] Dialog konfirmasi sebelum menukar.
+- [x] Hasil redeem jelas (sukses/gagal), saldo & audit ikut refresh.
 - [ ] Audit semua state: skeleton, empty, error, retry, offline.
 - [ ] Responsif final + cek `prefers-reduced-motion` + fokus keyboard + kontras.
 - [ ] Hapus `console.log`, pastikan tidak ada emoji/`alert()`.

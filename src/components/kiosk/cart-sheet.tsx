@@ -280,7 +280,7 @@ export function CartSheet({
               )}
             </Button>
             <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-400">
-              Ledger mencatat pembayaran pada akun mata uang utama.
+              Saldo IDR dan A-Poin dicatat bersama dalam satu transaksi.
             </p>
           </div>
         </div>

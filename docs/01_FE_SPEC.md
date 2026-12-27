@@ -60,15 +60,12 @@ untuk kerapian komponen.
 | `border` | `#E7E7EA` | Garis tipis, pemisah |
 | `ink-900` | `#0A0A0B` | Teks utama |
 | `ink-500` | `#71717A` | Teks sekunder |
-| `audit-bg` | `#09090B` | Panel audit (dark) |
-| `audit-surface` | `#111113` | Card/row panel audit |
-| `audit-border` | `rgba(255,255,255,0.07)` | Garis panel audit |
 | `credit` | `#10B981` | Mutasi kredit (emas) |
 | `debit` | `#F43F5E` | Mutasi debit (merah) |
 | `warning` | `#F59E0B` | Peringatan kuota / validasi lunak |
 
 Aturan:
-- Panel kiosk **selalu terang**; panel audit **selalu gelap**. Tidak ada theme toggle.
+- Semua halaman terang, termasuk `/ledger` dan `/proof`. Tidak ada theme toggle.
 - Warna `credit`/`debit` hanya untuk angka & indikator mutasi, tidak untuk tombol.
 - Kontras teks minimum WCAG AA (4.5:1).
 
@@ -78,8 +75,8 @@ Aturan:
 
 - Radius: `rounded-2xl` untuk card & panel, `rounded-xl` untuk input/tombol, `rounded-full` untuk chip.
 - Shadow: `shadow-sm` / `shadow-xs` saja. Hindari shadow besar dan gelap.
-- Border: `1px` dengan opacity rendah (`ring-1 ring-black/5` di light, `ring-white/10` di dark).
-- Glass: `bg-white/70 backdrop-blur-xl` (kiosk) dan `bg-zinc-950/70 backdrop-blur-xl` (audit),
+- Border: `1px` dengan opacity rendah (`ring-1 ring-black/5`).
+- Glass: `bg-white/70 backdrop-blur-xl`,
   hanya untuk elemen sticky (header, bottom tab bar), bukan semua card.
 - Ikon: `lucide-react`, ukuran `16 / 18 / 20`, `stroke-width 1.75`.
 
@@ -141,7 +138,7 @@ Akun atau "Lihat di ledger" setelah checkout), supaya pengguna non-teknis tidak 
 5. **Keranjang** — bar mengambang berisi jumlah item dan total.
 6. **Checkout** — bottom sheet: daftar item, input A-Poin, IDR otomatis, ringkasan,
    lalu `POST /ledger/checkout`.
-7. **Stress Test** — tombol `Simulate Bad Network (Fire 5x)` (Fase 4).
+7. **Tukar poin** — daftar voucher aktif. Uji idempotency ada di `/proof`, bukan di kiosk.
 
 ### 8.2 Panel Akun (terang)
 
@@ -281,7 +278,8 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 ### 10.1 Wallet Balances
 - Fetch awal saat mount, refetch setelah checkout/redeem sukses.
 - Skeleton kartu saat loading; jangan menampilkan `0` palsu sebelum data datang.
-- Sumber: `GET /ledger/accounts?ownerId={NEXT_PUBLIC_OWNER_ID}`.
+- Sumber: `GET /ledger/accounts?ownerId=` dengan username sendiri; sesi `ADMIN` memakai
+  `NEXT_PUBLIC_OWNER_ID`.
 
 ### 10.2 Multi-Tender Checkout
 - Keranjang berisi produk statis; total dihitung dari harga × qty.
@@ -291,9 +289,8 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - Setelah sukses: toast sukses, kosongkan keranjang, refresh saldo, refresh audit, flash baris baru.
 - Setelah gagal: sheet tetap terbuka, pesan error inline, key baru dibuat untuk percobaan berikutnya.
 
-> Catatan backend: `processMultiTenderPayment` mendebit **satu** akun sesuai `currency`
-> sebesar `totalAmount`; nilai `tenders[]` belum memecah saldo antar akun. UI tetap
-> mengirim split sesuai kontrak dan menampilkan catatan kecil di sheet.
+> Catatan backend: setiap mata uang di `tenders[]` didebit dari akunnya masing-masing dan
+> dikreditkan ke akun merchant dengan mata uang yang sama, dalam satu transaksi.
 
 ### 10.3 Stress Test "Simulate Bad Network (Fire 5x)"
 - Satu key dibuat sekali; 5 request `POST /ledger/checkout` identik dikirim via `Promise.allSettled`.
@@ -302,8 +299,9 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - Jangan menulis klaim "response di-cache" kecuali backend memang mengirim penanda replay.
 
 ### 10.4 Ledger Audit
-- Dark theme, angka mono/tabular.
-- Sumber: mutasi akun pelanggan + akun merchant, difilter ke transaksi yang sama.
+- Light theme, angka mono/tabular.
+- Sumber: mutasi akun pelanggan + akun merchant, difilter ke transaksi yang sama. Akun merchant
+  hanya terbaca oleh `ADMIN`; user lain melihat sisi dompetnya sendiri.
 - Auto-refresh: refetch setelah aksi sukses + tombol refresh manual.
 - Baris baru di-flash sesuai tipe (kredit emerald, debit merah).
 
@@ -332,7 +330,7 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 
 - Payment gateway nyata, kartu kredit, atau integrasi pihak ketiga.
 - Multi-role / RBAC (role hanya ditampilkan, tidak dipakai untuk gating UI).
-- Theme toggle (panel audit memang selalu gelap).
+- Theme toggle (semua halaman terang).
 - i18n multi-bahasa (copy UI: Bahasa Indonesia).
 - Modul di luar kiosk & audit: settlement, reconciliation, payment proof, user management.
   Endpoint tersebut ada di backend tetapi tidak dipakai di dashboard ini.
