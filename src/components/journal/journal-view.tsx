@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { formatMoney } from "@/lib/format";
 import { groupJournal, type JournalEntry, type JournalLine } from "@/lib/journal";
 import { cn } from "@/lib/utils";
@@ -12,9 +13,13 @@ function Side({
   currency: Currency;
   align: "left" | "right";
 }) {
-  const right = align === "right";
   return (
-    <td className={cn("w-1/2 pt-3.5 align-bottom", right && "text-right")}>
+    <td
+      className={cn(
+        "w-1/2 pt-3.5 align-top",
+        align === "right" && "text-right",
+      )}
+    >
       {lines.map((line) => (
         <div key={line.id} className="mb-1.5">
           <span className="block break-words text-xs text-ink-500">
@@ -25,14 +30,6 @@ function Side({
           </span>
         </div>
       ))}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "animate-flow h-3.5",
-          currency === "IDR" ? "bg-idr" : "bg-poin",
-          right ? "origin-left [animation-delay:180ms]" : "origin-right",
-        )}
-      />
     </td>
   );
 }
@@ -72,10 +69,35 @@ export function JournalView({
         </thead>
         <tbody>
           {groups.map((group) => (
-            <tr key={group.currency}>
-              <Side lines={group.out} currency={group.currency} align="left" />
-              <Side lines={group.in} currency={group.currency} align="right" />
-            </tr>
+            <Fragment key={group.currency}>
+              <tr>
+                <Side
+                  lines={group.out}
+                  currency={group.currency}
+                  align="left"
+                />
+                <Side
+                  lines={group.in}
+                  currency={group.currency}
+                  align="right"
+                />
+              </tr>
+              <tr aria-hidden="true">
+                {["origin-right", "origin-left [animation-delay:180ms]"].map(
+                  (origin) => (
+                    <td key={origin}>
+                      <div
+                        className={cn(
+                          "animate-flow h-3.5",
+                          group.currency === "IDR" ? "bg-idr" : "bg-poin",
+                          origin,
+                        )}
+                      />
+                    </td>
+                  ),
+                )}
+              </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>

@@ -93,7 +93,7 @@ export function NewBatch({
         ? [{ start, end }]
         : await fetchOpenPeriods(merchant);
       if (!periods.length) {
-        setError("Semua penjualan sudah masuk batch. Coba lagi dalam dua menit.");
+        setError("Belum ada penjualan baru untuk dihitung. Belanja yang baru terjadi bisa dihitung setelah dua menit.");
         return;
       }
       // A stretch without sales cannot become a batch, so look at the next one.

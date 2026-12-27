@@ -92,9 +92,11 @@ export function BatchDialog({
             {formatDateTime(batch.periodEnd)}, {batch.itemCount} transaksi.
           </p>
           <Breakdown batch={batch} />
-          <p className="mt-3 text-sm text-ink-700">
-            Fee tidak ikut dibayarkan dan tetap tercatat di saldo toko.
-          </p>
+          {batch.status === "PENDING" && batch.feeAmount > 0 ? (
+            <p className="mt-3 text-sm text-ink-700">
+              Saat batch dibayar, fee dicatat sebagai pendapatan zLedger.
+            </p>
+          ) : null}
 
           {error ? (
             <Notice tone="danger" className="mt-4">
