@@ -238,6 +238,15 @@ export function toApiProblem(error: unknown): ApiProblem {
   };
 }
 
+export async function signIn(username: string, password: string) {
+  const { data } = await api.post<AuthLoginResponse>(
+    "/auth/login",
+    { username, password },
+    { skipErrorToast: true, skipAuthRedirect: true },
+  );
+  setSession(data);
+}
+
 /**
  * Sends a request with an explicit idempotency key.
  * Used by the stress test so all five attempts share one key.

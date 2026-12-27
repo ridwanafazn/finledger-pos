@@ -1,23 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ChevronRight,
-  Eye,
-  EyeOff,
-  ShieldCheck,
-  ShoppingBasket,
-  Store,
-} from "lucide-react";
+import { ChevronRight, ShieldCheck, ShoppingBasket, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
-import { ApiProblemError, api } from "@/lib/api";
-import { hasSession, setSession } from "@/lib/auth";
+import { ApiProblemError, signIn } from "@/lib/api";
+import { hasSession } from "@/lib/auth";
 import { DEMO_ACCOUNTS, SHOW_DEMO_ACCOUNTS } from "@/lib/demo-accounts";
-import type { AuthLoginResponse } from "@/types/api";
+import { PasswordField } from "./password-field";
 
 const ROLE_ICON = {
   CUSTOMER: ShoppingBasket,
@@ -29,7 +23,6 @@ export function LoginForm() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   /** Username being signed in, or null when idle. */
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,18 +36,13 @@ export function LoginForm() {
     router.prefetch("/");
   }, [router]);
 
-  async function signIn(user: string, pass: string) {
+  async function handleSignIn(user: string, pass: string) {
     if (pending) return;
     setPending(user);
     setError(null);
 
     try {
-      const { data } = await api.post<AuthLoginResponse>(
-        "/auth/login",
-        { username: user, password: pass },
-        { skipErrorToast: true, skipAuthRedirect: true },
-      );
-      setSession(data);
+      await signIn(user, pass);
       // Stay in the loading state until the kiosk takes over.
       router.replace("/");
     } catch (caught) {
@@ -91,7 +79,7 @@ export function LoginForm() {
                     type="button"
                     aria-busy={pending === account.username}
                     onClick={() =>
-                      void signIn(account.username, account.password)
+                      void handleSignIn(account.username, account.password)
                     }
                     className="flex min-h-16 w-full items-center justify-between gap-3 rounded-md border border-control px-4 py-2.5 text-left transition-colors duration-150 hover:border-ink-900 hover:bg-label"
                   >
@@ -120,7 +108,7 @@ export function LoginForm() {
         className="mt-8 grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          void signIn(username, password);
+          void handleSignIn(username, password);
         }}
       >
         <h2 className="text-lg font-bold">
@@ -141,36 +129,13 @@ export function LoginForm() {
             aria-describedby={error ? "login-error" : undefined}
           />
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="password">Password</Label>
-          <div className="relative">
-            <Input
-              id="password"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "login-error" : undefined}
-              className="pr-13"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((value) => !value)}
-              aria-label="Tampilkan password"
-              aria-pressed={showPassword}
-              className="absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-md transition-colors duration-150 hover:bg-surface-muted"
-            >
-              {showPassword ? (
-                <EyeOff aria-hidden="true" className="size-5" />
-              ) : (
-                <Eye aria-hidden="true" className="size-5" />
-              )}
-            </button>
-          </div>
-        </div>
+        <PasswordField
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "login-error" : undefined}
+        />
         <Button
           type="submit"
           size="lg"
@@ -178,6 +143,15 @@ export function LoginForm() {
         >
           {pending !== null && pending === username ? "Sedang masuk" : "Masuk"}
         </Button>
+        <p>
+          Belum punya akun?{" "}
+          <Link
+            href="/daftar"
+            className="inline-flex min-h-11 items-center font-bold underline underline-offset-4 hover:decoration-2"
+          >
+            Daftar
+          </Link>
+        </p>
       </form>
     </div>
   );

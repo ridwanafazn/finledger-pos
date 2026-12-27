@@ -3,11 +3,7 @@ export type AccountType = "ASSET" | "LIABILITY" | "REVENUE" | "EXPENSE";
 export type AccountStatus = "ACTIVE" | "SUSPENDED" | "CLOSED";
 export type EntryType = "DEBIT" | "CREDIT";
 export type ReferenceType =
-  | "PAYMENT"
-  | "REDEMPTION"
-  | "REFUND"
-  | "REWARD"
-  | "SETTLEMENT";
+  "PAYMENT" | "REDEMPTION" | "REFUND" | "REWARD" | "SETTLEMENT";
 export type VoucherStatus = "DRAFT" | "ACTIVE" | "INACTIVE" | "EXPIRED";
 
 export interface PageMetadata {
@@ -146,6 +142,40 @@ export interface AuthLoginResponse {
   refreshToken: string;
   username: string;
   roles: string[];
+}
+
+export interface RegisterRequest {
+  username: string;
+  password: string;
+  fullName?: string;
+}
+
+export type SettlementStatus = "PENDING" | "PAID" | "CANCELLED";
+
+interface SettlementAmounts {
+  merchantId: string;
+  currency: Currency;
+  periodStart: string;
+  periodEnd: string;
+  grossAmount: number;
+  refundAmount: number;
+  feePercent: number;
+  feeAmount: number;
+  netAmount: number;
+}
+
+export interface SettlementPreviewResponse extends SettlementAmounts {
+  paymentCount: number;
+  refundCount: number;
+  /** False when nothing is left to pay after refunds. */
+  payable: boolean;
+}
+
+export interface SettlementResponse extends SettlementAmounts {
+  id: string;
+  status: SettlementStatus;
+  itemCount: number;
+  payoutTransactionId?: string;
 }
 
 export interface UserResponse {

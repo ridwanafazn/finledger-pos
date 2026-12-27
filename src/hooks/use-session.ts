@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { getUsername, hasSession } from "@/lib/auth";
+import { getUsername, hasSession, isAdminSession } from "@/lib/auth";
 
 const subscribe = () => () => {};
 
@@ -12,6 +12,11 @@ const subscribe = () => () => {};
  */
 export function useHasSession(): boolean | null {
   return useSyncExternalStore(subscribe, hasSession, () => null);
+}
+
+/** `null` until the client snapshot is known. */
+export function useIsAdmin(): boolean | null {
+  return useSyncExternalStore(subscribe, isAdminSession, () => null);
 }
 
 export function useUsername(): string | null {

@@ -27,6 +27,11 @@ export function parseBackendDate(iso: string): Date {
   return new Date(/(Z|[+-]\d{2}:\d{2})$/.test(iso) ? iso : `${iso}Z`);
 }
 
+/** The other way round: UTC without an offset, to the second. */
+export function toBackendDate(date: Date): string {
+  return date.toISOString().slice(0, 19);
+}
+
 export function formatDateTime(iso: string): string {
   const date = parseBackendDate(iso);
   if (Number.isNaN(date.getTime())) return "—";

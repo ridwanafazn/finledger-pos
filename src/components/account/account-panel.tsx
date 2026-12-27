@@ -2,11 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, LogOut, ReceiptText, ShieldCheck } from "lucide-react";
+import {
+  ChevronRight,
+  Landmark,
+  LogOut,
+  ReceiptText,
+  ShieldCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfile } from "@/hooks/use-profile";
-import { useUsername } from "@/hooks/use-session";
+import { useIsAdmin, useUsername } from "@/hooks/use-session";
 import { endSession } from "@/lib/api";
 import { clearCart } from "@/lib/cart";
 
@@ -25,10 +31,18 @@ const LINKS = [
   },
 ];
 
+const ADMIN_LINK = {
+  href: "/settlement",
+  icon: Landmark,
+  title: "Pencairan ke toko",
+  detail: "Hitung hasil penjualan toko per periode, lalu bayar",
+};
+
 export function AccountPanel() {
   const router = useRouter();
   const username = useUsername();
   const { profile, loading } = useProfile();
+  const links = useIsAdmin() ? [...LINKS, ADMIN_LINK] : LINKS;
 
   function handleLogout() {
     endSession();
@@ -63,7 +77,7 @@ export function AccountPanel() {
       </dl>
 
       <ul className="mt-8 border-t border-border">
-        {LINKS.map((link) => (
+        {links.map((link) => (
           <li key={link.href} className="border-b border-border">
             <Link
               href={link.href}

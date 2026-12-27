@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
-import { LoginForm } from "@/components/auth/login-form";
 import { JournalView } from "@/components/journal/journal-view";
 import { ProductPhoto } from "@/components/kiosk/product-photo";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { PRODUCTS } from "@/lib/catalog";
 import type { JournalEntry } from "@/lib/journal";
-
-export const metadata: Metadata = { title: "Masuk" };
 
 /** The same four entries the backend writes for a two-tender payment. */
 const SAMPLE: JournalEntry[] = (
@@ -33,7 +29,11 @@ const SAMPLE: JournalEntry[] = (
   },
 ]);
 
-export default function LoginPage() {
+export default function AuthLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <div className="bg-label px-4 pb-7 pt-5 sm:px-10 lg:flex lg:flex-col lg:px-14 lg:py-10">
@@ -71,7 +71,7 @@ export default function LoginPage() {
       </div>
       <div className="px-4 py-7 sm:px-10 lg:grid lg:place-items-center lg:px-14">
         <div className="mx-auto w-full max-w-md">
-          <LoginForm />
+          {children}
           <p className="mt-6 text-sm text-ink-500">
             Semua data di sini data demo. Sesi tersimpan di perangkat ini.
           </p>

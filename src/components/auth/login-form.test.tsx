@@ -29,8 +29,12 @@ it("signs in and opens the kiosk", async () => {
 
 it("explains a wrong password without trying to renew a session", async () => {
   await signIn("salah");
-  expect(await screen.findByText("Username atau password salah.")).toBeVisible();
-  expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(/salah/);
+  expect(
+    await screen.findByText("Username atau password salah."),
+  ).toBeVisible();
+  expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+    /salah/,
+  );
   expect(hasSession()).toBe(false);
   expect(backend.count("/auth/refresh")).toBe(0);
 });

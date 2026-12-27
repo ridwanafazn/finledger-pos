@@ -163,6 +163,7 @@ Aturan tetap:
 - [x] Pembayaran tanpa jawaban dikirim ulang dengan key yang sama, jadi tidak tertagih dua kali (§10.2).
 - [x] Sesi diperpanjang dengan refresh token (§9.4).
 - [x] Logo, ikon, dan foto produk asli.
+- [x] Logo dua keping dengan splash, layar daftar akun, dan layar pencairan ke toko.
 
 Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
 
@@ -173,6 +174,9 @@ Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
 | TBT | 118 ms | 59 ms | 49 ms | 38 ms |
 | JavaScript | 251 KB | 218 KB | 183 KB | 221 KB |
 | Font | 27 KB | 88 KB | 27 KB | 88 KB |
+
+Splash menutup layar sekitar 1,3 detik pada kunjungan pertama di sebuah tab (1,5 detik pada CPU 6x lebih lambat),
+dan bisa dilewati dengan ketukan. Angka di atas diukur tanpa splash.
 
 axe-core (WCAG 2.2 AA): tidak ada temuan di semua halaman pada 390px dan 1440px.
 

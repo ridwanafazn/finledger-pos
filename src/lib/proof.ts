@@ -3,6 +3,7 @@
 import { api, toApiProblem } from "@/lib/api";
 import { getWalletOwnerId } from "@/lib/auth";
 import { MERCHANT_ID } from "@/lib/config";
+import { toBackendDate } from "@/lib/format";
 import { newIdempotencyKey } from "@/lib/idempotency";
 import type {
   AccountResponse,
@@ -72,7 +73,9 @@ async function fetchBalance(currency: Currency): Promise<number> {
  * Sends five identical checkouts with one shared idempotency key.
  * The backend must create exactly one transaction and debit the balance once.
  */
-export async function runIdempotencyBurst(amount = 1_000): Promise<IdempotencyBurst> {
+export async function runIdempotencyBurst(
+  amount = 1_000,
+): Promise<IdempotencyBurst> {
   const key = newIdempotencyKey();
   const before = await fetchBalance("IDR");
 
@@ -124,10 +127,14 @@ export async function runIdempotencyBurst(amount = 1_000): Promise<IdempotencyBu
   const replayStarted = performance.now();
   let replay: BurstResult;
   try {
-    const { data } = await api.post<CheckoutResponse>("/ledger/checkout", payload, {
-      headers: { "X-Idempotency-Key": key },
-      skipErrorToast: true,
-    });
+    const { data } = await api.post<CheckoutResponse>(
+      "/ledger/checkout",
+      payload,
+      {
+        headers: { "X-Idempotency-Key": key },
+        skipErrorToast: true,
+      },
+    );
     replay = {
       index: -1,
       ok: true,
@@ -186,17 +193,6 @@ async function ensureProofAccounts(): Promise<void> {
   );
 }
 
-function utcDateTime(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  // The backend stores LocalDateTime in UTC. Sending browser-local time makes
-  // newly created vouchers look like they start hours in the future.
-  return [
-    date.getUTCFullYear(),
-    pad(date.getUTCMonth() + 1),
-    pad(date.getUTCDate()),
-  ].join("-") + `T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
-}
-
 /**
  * Creates a voucher with quota 5, then fires 20 concurrent redemptions from
  * 20 distinct owners. Exactly five must succeed and the quota must reach zero.
@@ -205,8 +201,8 @@ export async function runConcurrencyBurst(): Promise<ConcurrencyBurst> {
   await ensureProofAccounts();
 
   const now = Date.now();
-  const startsAt = utcDateTime(new Date(now - 60 * 60 * 1_000));
-  const endsAt = utcDateTime(new Date(now + 60 * 60 * 1_000));
+  const startsAt = toBackendDate(new Date(now - 60 * 60 * 1_000));
+  const endsAt = toBackendDate(new Date(now + 60 * 60 * 1_000));
 
   const { data: created } = await api.post<VoucherResponse>("/vouchers", {
     code: `PROOF-${now}`,

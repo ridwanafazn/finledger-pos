@@ -76,7 +76,7 @@ zledger-pos/
 ├── src/
 │   ├── app/                 # App Router entry, layout, global styles
 │   │   ├── (app)/           # shop, history, account and proof pages, one shell
-│   │   ├── login/           # sign-in
+│   │   ├── (auth)/          # sign-in and registration
 │   │   └── api/backend/     # same-origin proxy to the FinLedger Engine
 │   ├── components/
 │   │   ├── account/         # profile panel
@@ -102,7 +102,9 @@ zledger-pos/
 |---|---|---|
 | `/` | Shopper | Shelf, cart, checkout, vouchers |
 | `/akun` | Shopper | Profile, links, sign-out |
+| `/settlement` | Admin | Work out, create and pay store batches |
 | `/login` | Shopper | JWT sign-in |
+| `/daftar` | Shopper | Create an account; its wallet is ready at once |
 | `/ledger` | Everyone | Transaction history with two-sided journals |
 | `/proof` | Technical reviewer | Runnable evidence for idempotency, concurrency, integrity, metrics |
 
@@ -114,9 +116,12 @@ Only these endpoints are used. Anything else is out of scope.
 
 | Method | Path | Idempotency Key |
 |---|---|---|
+| `POST` | `/auth/register` | no |
 | `POST` | `/auth/login` | no |
 | `POST` | `/auth/refresh` | no |
 | `POST` | `/auth/logout` | no |
+| `GET` | `/settlements`, `/settlements/{id}`, `/settlements/preview` | no |
+| `POST` | `/settlements`, `/settlements/{id}/pay`, `/settlements/{id}/cancel` | yes |
 | `GET` | `/auth/me` | no |
 | `GET` | `/ledger/accounts` | no |
 | `POST` | `/ledger/accounts` | header |

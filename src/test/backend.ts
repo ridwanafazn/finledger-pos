@@ -1,7 +1,12 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import { api } from "@/lib/api";
 import { setSession } from "@/lib/auth";
-import type { CheckoutRequest, Entry, ReferenceType } from "@/types/api";
+import type {
+  CheckoutRequest,
+  Entry,
+  ReferenceType,
+  SettlementResponse,
+} from "@/types/api";
 
 interface Journal {
   id: string;
@@ -28,6 +33,8 @@ export type Fault =
 export class FakeBackend {
   balances = { IDR: 500_000, A_POIN: 5_000 };
   journals: Journal[] = [];
+  batches: SettlementResponse[] = [];
+  usernames = ["customer"];
   requests: Array<{ method: string; url: string; key?: string; auth?: string }> = [];
   faults: Array<{ url: string; fault: Fault }> = [];
   accessToken = "access-1";
@@ -113,7 +120,7 @@ export class FakeBackend {
       });
     }
     if (url === "/auth/login") {
-      return body.password === "customer123"
+      return ["customer123", "rahasia123"].includes(body.password)
         ? this.ok(config, {
             accessToken: this.accessToken,
             refreshToken: this.refreshToken,
@@ -122,6 +129,14 @@ export class FakeBackend {
           })
         : this.problem(config, { status: 401, errorCode: "UNAUTHORIZED" });
     }
+    if (url === "/auth/register") {
+      if (this.usernames.includes(body.username)) {
+        return this.problem(config, { status: 409, errorCode: "CONFLICT" });
+      }
+      this.usernames.push(body.username);
+      return this.ok(config, { username: body.username, roles: ["CUSTOMER"] });
+    }
+    if (url.startsWith("/settlements")) return this.settle(config, url, body);
     if (url === "/auth/logout") return this.ok(config, null);
     if (url === "/ledger/checkout") return this.checkout(config, body);
     if (url === "/ledger/accounts") {
@@ -153,6 +168,55 @@ export class FakeBackend {
         : this.problem(config, { status: 404, errorCode: "NOT_FOUND" });
     }
     return this.page(config, []);
+  }
+
+  private settle(
+    config: InternalAxiosRequestConfig,
+    url: string,
+    body: Partial<SettlementResponse>,
+  ) {
+    const amounts = {
+      currency: "IDR" as const,
+      grossAmount: 60_000,
+      refundAmount: 10_000,
+      feePercent: 1,
+      feeAmount: 500,
+      netAmount: 49_500,
+    };
+    if (url === "/settlements/preview") {
+      const { merchantId, from, to } = config.params;
+      return this.ok(config, {
+        ...amounts,
+        merchantId,
+        periodStart: from,
+        periodEnd: to,
+        paymentCount: 2,
+        refundCount: 1,
+        payable: true,
+      });
+    }
+    if (url === "/settlements") {
+      if (config.method === "get") return this.page(config, this.batches);
+      const batch = {
+        ...amounts,
+        ...body,
+        id: `batch-${this.batches.length + 1}`,
+        status: "PENDING",
+        itemCount: 3,
+      } as SettlementResponse;
+      this.batches.unshift(batch);
+      return this.ok(config, batch);
+    }
+    const [, , id, action] = url.split("/");
+    const batch = this.batches.find((item) => item.id === id);
+    if (!batch) return this.problem(config, { status: 404 });
+    if (action) {
+      if (batch.status !== "PENDING") {
+        return this.problem(config, { status: 409, detail: "Sudah selesai" });
+      }
+      batch.status = action === "pay" ? "PAID" : "CANCELLED";
+    }
+    return this.ok(config, batch);
   }
 
   private checkout(config: InternalAxiosRequestConfig, request: CheckoutRequest) {

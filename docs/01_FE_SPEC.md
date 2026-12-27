@@ -107,7 +107,7 @@ Kursor: `pointer` pada yang bisa diklik, `text` pada input, `not-allowed` pada y
 
 ## 8. Struktur Halaman
 
-Semua halaman selain `/login` berbagi satu kerangka: header kuning dengan saldo dan A-Poin,
+Semua halaman selain `/login` dan `/daftar` berbagi satu kerangka: header kuning dengan saldo dan A-Poin,
 navigasi Belanja / Riwayat / Akun, dan satu `WalletProvider`.
 
 ### 8.1 Belanja `/`
@@ -117,6 +117,18 @@ navigasi Belanja / Riwayat / Akun, dan satu `WalletProvider`.
 3. **Tukar A-Poin**: voucher aktif; tidak ditampilkan bila kosong.
 4. **Keranjang dan checkout**: isi keranjang bertahan saat berpindah halaman, tetapi hilang saat reload.
 5. **Struk**: jurnal asli dari `GET /ledger/transactions/{id}` dan status poin.
+
+### 8.1a Daftar `/daftar`
+
+Tiga isian: username, password, dan nama (boleh kosong). Batasnya sama dengan backend dan kesalahan muncul
+di bawah isiannya. Setelah berhasil, pengguna langsung masuk. Bila jawaban backend hilang, layar mengatakan
+akun mungkin sudah dibuat, bukan gagal.
+
+### 8.1b Pencairan ke toko `/settlement`
+
+Khusus admin, dibuka dari halaman Akun. Alurnya hitung, buat batch, lalu bayar dengan konfirmasi. Periode
+dimulai dari akhir batch terakhir sampai satu menit lalu. Satu batch memakai satu key bayar; bila jawabannya
+hilang, layar membaca ulang status batch sebelum menampilkan hasil.
 
 ### 8.2 Akun `/akun`
 
@@ -162,9 +174,12 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 
 | Method | Path | Idempotency Key | Fungsi |
 |---|---|---|---|
+| `POST` | `/auth/register` | tidak | Buat akun CUSTOMER beserta dompetnya |
 | `POST` | `/auth/login` | tidak | Tukar username/password → access + refresh token |
 | `POST` | `/auth/refresh` | tidak | Perpanjang sesi (§9.4) |
 | `POST` | `/auth/logout` | tidak | Cabut refresh token |
+| `GET` | `/settlements`, `/settlements/{id}`, `/settlements/preview` | tidak | Daftar, detail, dan hitungan batch toko (ADMIN) |
+| `POST` | `/settlements`, `/settlements/{id}/pay`, `/settlements/{id}/cancel` | ya | Buat, bayar, atau batalkan batch (ADMIN) |
 | `GET` | `/auth/me` | tidak | Profil user aktif |
 | `GET` | `/ledger/accounts` | tidak | Daftar akun (paginated, `page`/`size`/`sort`) |
 | `POST` | `/ledger/accounts` | **header** | Buat akun |
@@ -321,5 +336,5 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - Multi-role / RBAC (role hanya ditampilkan, tidak dipakai untuk gating UI).
 - Theme toggle (semua halaman terang).
 - i18n multi-bahasa (copy UI: Bahasa Indonesia).
-- Modul di luar kiosk & audit: settlement, payment proof, user management.
+- Modul di luar kiosk & audit: payment proof, user management.
   Endpoint tersebut ada di backend tetapi tidak dipakai di dashboard ini.

@@ -126,7 +126,7 @@ function WalletNotice({ pathname }: { pathname: string }) {
         <p>
           {error
             ? (error.detail ?? error.title)
-            : "Anda bisa melihat produk, tetapi belum bisa membayar. Admin dapat membuatkan dompet lewat API."}
+            : "Anda bisa melihat produk, tetapi belum bisa membayar. Untuk belanja, daftar akun baru; dompetnya langsung dibuat."}
         </p>
         <Button
           variant="outline"
