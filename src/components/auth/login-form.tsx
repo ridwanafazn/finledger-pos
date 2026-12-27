@@ -3,14 +3,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, ShieldCheck, ShoppingBasket, Store } from "lucide-react";
+import { Check, ShieldCheck, ShoppingBasket, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
 import { signIn, toApiProblem } from "@/lib/api";
 import { hasSession } from "@/lib/auth";
-import { DEMO_ACCOUNTS, SHOW_DEMO_ACCOUNTS } from "@/lib/demo-accounts";
+import {
+  DEMO_ACCOUNTS,
+  SHOW_DEMO_ACCOUNTS,
+  type DemoAccount,
+} from "@/lib/demo-accounts";
 import { ChangePasswordForm } from "./change-password-form";
 import { PasswordField } from "./password-field";
 
@@ -41,6 +45,14 @@ export function LoginForm() {
     // Warm the kiosk so the redirect after sign-in feels instant.
     router.prefetch("/");
   }, [router]);
+
+  /** Only fills in the form; signing in stays a separate step. */
+  function handleDemo(account: DemoAccount) {
+    setUsername(account.username);
+    setPassword(account.password);
+    setError(null);
+    document.getElementById("sign-in")?.focus();
+  }
 
   async function handleSignIn(user: string, pass: string) {
     if (pending) return;
@@ -99,32 +111,33 @@ export function LoginForm() {
           <h2 id="demo-heading" className="text-lg font-bold">
             Coba dengan akun demo
           </h2>
+          <p className="mt-1 text-sm">
+            Pilih akun untuk mengisi form di bawah, lalu tekan Masuk.
+          </p>
           <ul className="mt-2.5 grid gap-2">
             {DEMO_ACCOUNTS.map((account) => {
               const Icon = ROLE_ICON[account.role];
+              const chosen =
+                username === account.username && password === account.password;
               return (
                 <li key={account.username}>
                   <button
                     type="button"
-                    aria-busy={pending === account.username}
-                    onClick={() =>
-                      void handleSignIn(account.username, account.password)
-                    }
-                    className="flex min-h-16 w-full items-center justify-between gap-3 rounded-md border border-control px-4 py-2.5 text-left transition-colors duration-150 hover:border-ink-900 hover:bg-label"
+                    aria-pressed={chosen}
+                    disabled={pending !== null}
+                    onClick={() => handleDemo(account)}
+                    className="flex min-h-16 w-full items-center justify-between gap-3 rounded-md border border-control px-4 py-2.5 text-left transition-colors duration-150 enabled:hover:border-ink-900 enabled:hover:bg-label aria-pressed:border-ink-900 aria-pressed:bg-surface-muted"
                   >
                     <Icon aria-hidden="true" className="size-6 shrink-0" />
                     <span className="flex-1">
                       <span className="block font-bold">{account.title}</span>
                       <span className="block text-sm">
-                        {pending === account.username
-                          ? "Sedang masuk"
-                          : account.description}
+                        {account.description}
                       </span>
                     </span>
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="size-5 shrink-0"
-                    />
+                    {chosen ? (
+                      <Check aria-hidden="true" className="size-5 shrink-0" />
+                    ) : null}
                   </button>
                 </li>
               );
@@ -166,6 +179,7 @@ export function LoginForm() {
           aria-describedby={error ? "login-error" : undefined}
         />
         <Button
+          id="sign-in"
           type="submit"
           size="lg"
           aria-busy={pending !== null && pending === username}

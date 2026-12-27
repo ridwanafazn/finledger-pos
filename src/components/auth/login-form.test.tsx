@@ -54,3 +54,16 @@ it("asks for a new password after a temporary one, then opens the kiosk", async 
   expect(getUsername()).toBe("customer");
   expect(JSON.stringify({ ...localStorage })).not.toContain("sementara1");
 });
+
+it("only fills in the form when a demo account is chosen", async () => {
+  render(<LoginForm />);
+  const account = screen.getByRole("button", { name: /^Customer/ });
+  await userEvent.click(account);
+  expect(screen.getByLabelText("Username")).toHaveValue("customer");
+  expect(screen.getByLabelText("Password")).toHaveValue("customer123");
+  expect(account).toHaveAttribute("aria-pressed", "true");
+  expect(backend.count("/auth/login")).toBe(0);
+  expect(screen.getByRole("button", { name: "Masuk" })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => router.replace.mock.calls).toEqual([["/"]]);
+});

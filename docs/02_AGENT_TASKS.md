@@ -166,6 +166,7 @@ Aturan tetap:
 - [x] Logo dua keping dengan splash, layar daftar akun, dan layar pencairan ke toko.
 - [x] Layar admin untuk pengembalian dan pengguna.
 - [x] Reset password oleh admin dan ganti password di halaman Akun.
+- [x] Akun demo di `/login` hanya mengisi form; masuk tetap lewat tombol Masuk.
 
 Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
 
