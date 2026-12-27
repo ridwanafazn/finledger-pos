@@ -10,6 +10,7 @@ import {
   LogOut,
   ReceiptText,
   ShieldCheck,
+  Ticket,
   Undo2,
   UsersRound,
 } from "lucide-react";
@@ -50,6 +51,12 @@ const ADMIN_LINKS = [
     icon: Landmark,
     title: "Pencairan ke toko",
     detail: "Hitung hasil penjualan toko per periode, lalu bayar",
+  },
+  {
+    href: "/voucher",
+    icon: Ticket,
+    title: "Voucher",
+    detail: "Buat hadiah untuk ditukar dengan A-Poin",
   },
   {
     href: "/pengguna",

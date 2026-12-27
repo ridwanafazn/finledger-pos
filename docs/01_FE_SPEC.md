@@ -148,6 +148,13 @@ Reset password menampilkan password sementara satu kali, dengan tombol salin. Bi
 admin me-reset sekali lagi. Saat masuk dengan password sementara, `/login` langsung berganti ke form password baru;
 password sementaranya hanya disimpan di memori halaman.
 
+### 8.1e Voucher `/voucher`
+
+Khusus admin. Voucher baru disimpan sebagai draf, lalu diaktifkan dari dialognya; penukaran bisa dihentikan dan
+diaktifkan lagi. Status yang ditampilkan dihitung dari status, kuota, dan periode, karena backend tetap menyebut `ACTIVE`
+setelah kuota habis atau periode lewat. Bila jawaban backend hilang, layar mencari voucher itu atau membaca ulang
+statusnya sebelum menampilkan hasil. Voucher adalah hadiah barang, belum bisa dipakai sebagai potongan harga saat checkout.
+
 ### 8.2 Akun `/akun`
 
 Profil dari `GET /auth/me`, tautan ke riwayat dan pusat bukti, serta tombol keluar. Ganti password meminta password sekarang dan yang
@@ -160,7 +167,8 @@ Alamat lama `/?panel=akun` dialihkan ke sini.
 2. Jurnal dua sisi: **Keluar (debit)** dan **Masuk (kredit)**, dikelompokkan per mata uang,
    dengan selisih yang dihitung dari entri.
 3. `?tx={id}` membuka transaksi tertentu, termasuk yang belum ada di daftar.
-4. Nominal `REFUND` tidak ditulis di daftar karena ringkasan backend tidak menyebut mata uangnya.
+4. Admin melihat transaksi semua akun, jadi tiap baris dan detailnya menyebut pemilik dompet (`ownerId`).
+5. Nominal `REFUND` tidak ditulis di daftar karena ringkasan backend tidak menyebut mata uangnya.
 
 ### 8.4 Halaman `/proof` (terpisah, light)
 
@@ -210,7 +218,7 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 | `GET` | `/ledger/transactions/{id}` | tidak | Jurnal lengkap, kedua sisi |
 | `GET` | `/vouchers` | tidak | Daftar voucher (`activeOnly`, `status`) |
 | `POST` | `/vouchers/{voucherId}/redeem` | **header** | Redeem voucher atomik (kuota + poin) |
-| `POST` | `/vouchers`, `PATCH /vouchers/{id}/status` | **header** | Voucher uji untuk `/proof` |
+| `POST` | `/vouchers`, `PATCH /vouchers/{id}/status` | **header** | Kelola voucher di `/voucher`; voucher uji untuk `/proof` |
 | `POST` / `GET` | `/reconciliation/runs` | header untuk `POST` | Rekonsiliasi di `/proof` |
 | `POST` | `/ledger/transactions/{id}/reverse` | ya | Kembalikan satu belanja (ADMIN) |
 | `GET` | `/users`, `/users/{id}` | tidak | Daftar dan detail akun (ADMIN) |

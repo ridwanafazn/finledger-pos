@@ -22,6 +22,7 @@ import {
   useJournal,
   useTransactions,
 } from "@/hooks/use-transactions";
+import { useIsAdmin } from "@/hooks/use-session";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { TRANSACTION_TITLE } from "@/lib/journal";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,13 @@ function amountLabel(item: TransactionSummaryResponse): string | null {
   }
 }
 
-function Detail({ item }: { item: TransactionSummaryResponse }) {
+function Detail({
+  item,
+  showOwner,
+}: {
+  item: TransactionSummaryResponse;
+  showOwner: boolean;
+}) {
   return (
     <>
       <JournalPanel transactionId={item.id} />
@@ -62,6 +69,12 @@ function Detail({ item }: { item: TransactionSummaryResponse }) {
           <dt className="text-xs text-ink-500">Jenis jurnal</dt>
           <dd>{item.referenceType}</dd>
         </div>
+        {showOwner && item.ownerId ? (
+          <div className="sm:col-span-2">
+            <dt className="text-xs text-ink-500">Pemilik</dt>
+            <dd className="break-words">{item.ownerId}</dd>
+          </div>
+        ) : null}
         <div className="sm:col-span-2">
           <dt className="text-xs text-ink-500">Nomor transaksi</dt>
           <dd className="break-all font-mono text-xs">{item.id}</dd>
@@ -74,6 +87,8 @@ function Detail({ item }: { item: TransactionSummaryResponse }) {
 export function LedgerPanel() {
   const requested = useSearchParams().get("tx");
   const { version } = useWalletContext();
+  /** Only an admin sees transactions of more than one account. */
+  const admin = useIsAdmin() === true;
   const [size, setSize] = useState(TRANSACTION_PAGE_SIZE);
   const { items, error, hasMore } = useTransactions(size, version);
   // undefined: nothing picked yet. null: the open row was closed.
@@ -160,7 +175,8 @@ export function LedgerPanel() {
                           {TRANSACTION_TITLE[item.referenceType] ??
                             item.referenceType}
                         </span>
-                        <span className="block text-xs">
+                        <span className="block break-words text-xs">
+                          {admin && item.ownerId ? `${item.ownerId}, ` : null}
                           {formatDateTime(item.createdAt)}
                           {item.reversedById ? ", sudah dikembalikan" : null}
                         </span>
@@ -178,7 +194,7 @@ export function LedgerPanel() {
                     </button>
                     {open ? (
                       <div className="px-3 pb-6 pt-4 lg:hidden">
-                        <Detail item={item} />
+                        <Detail item={item} showOwner={admin} />
                       </div>
                     ) : null}
                   </li>
@@ -211,7 +227,7 @@ export function LedgerPanel() {
                   .filter(Boolean)
                   .join(" ")}
               </h2>
-              <Detail item={shown} />
+              <Detail item={shown} showOwner={admin} />
             </section>
           ) : null}
         </div>

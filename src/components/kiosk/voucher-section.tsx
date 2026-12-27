@@ -70,11 +70,19 @@ export function VoucherSection() {
             >
               <Ticket aria-hidden="true" className="size-7 shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{voucher.name}</p>
+                <p className="break-words font-semibold">{voucher.name}</p>
+                {voucher.description ? (
+                  <p className="break-words text-sm">{voucher.description}</p>
+                ) : null}
                 <p className="text-sm text-ink-500">
                   {formatMoney(voucher.pointsCost, "A_POIN")}, sisa{" "}
                   {voucher.remainingQuota} dari {voucher.totalQuota}
                 </p>
+                {redeemed.has(voucher.id) ? (
+                  <p role="status" className="break-words font-semibold">
+                    Kode Anda: {voucher.code}
+                  </p>
+                ) : null}
               </div>
               <Button
                 variant="outline"

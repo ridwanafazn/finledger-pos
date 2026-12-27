@@ -45,3 +45,18 @@ it("says so when the history cannot be loaded", async () => {
   openLedger();
   expect(await screen.findByText(/Riwayat tidak dapat dimuat\. Backend mati/)).toBeVisible();
 });
+
+it("names the owner of a transaction to an admin only", async () => {
+  await api.post("/ledger/checkout", {
+    idempotencyKey: "k",
+    totalAmount: 1_000,
+    tenders: [{ currency: "IDR", amount: 1_000 }],
+  });
+  const { unmount } = openLedger();
+  expect(await screen.findByRole("button", { name: /^Belanja\s*27 Des/ })).toBeVisible();
+  unmount();
+  backend.asAdmin();
+  openLedger();
+  expect(await screen.findByRole("button", { name: /^Poin dari belanja\s*customer, 27 Des/ })).toBeVisible();
+  expect(screen.getByText("Pemilik")).toBeInTheDocument();
+});

@@ -77,6 +77,8 @@ export interface TransactionSummaryResponse {
   createdAt: string;
   entryCount: number;
   totalAmount: number;
+  /** Whose wallet this is about; for a payout, the store. */
+  ownerId?: string;
   /** Owner of the debited account; for a payment, the customer. */
   payerId?: string;
   /** The refund journal, once this transaction has been reversed. */
@@ -100,6 +102,8 @@ export interface TransactionDetailResponse {
   referenceType: ReferenceType;
   description: string;
   createdAt: string;
+  /** Whose wallet this is about; for a payout, the store. */
+  ownerId?: string;
   totalDebit: number;
   totalCredit: number;
   balanced: boolean;
@@ -214,7 +218,7 @@ export interface VoucherResponse {
   id: string;
   code: string;
   name: string;
-  description: string;
+  description: string | null;
   pointsCost: number;
   totalQuota: number;
   remainingQuota: number;

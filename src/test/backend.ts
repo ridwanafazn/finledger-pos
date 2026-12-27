@@ -7,6 +7,7 @@ import type {
   ReferenceType,
   SettlementResponse,
   UserResponse,
+  VoucherResponse,
 } from "@/types/api";
 
 interface Journal {
@@ -36,6 +37,7 @@ export class FakeBackend {
   balances = { IDR: 500_000, A_POIN: 5_000 };
   journals: Journal[] = [];
   batches: SettlementResponse[] = [];
+  vouchers: VoucherResponse[] = [];
   usernames = ["customer"];
   passwords = ["customer123", "rahasia123"];
   /** Correct, but only good for making a new password. */
@@ -203,6 +205,7 @@ export class FakeBackend {
         })),
       );
     }
+    if (url.startsWith("/vouchers")) return this.manageVouchers(config, url, body);
     if (url.startsWith("/users")) return this.manageUsers(config, url, body);
     if (url.endsWith("/reverse")) return this.reverse(config, url.split("/")[3], body.reason);
     if (url.split("?")[0] === "/ledger/transactions") {
@@ -213,7 +216,7 @@ export class FakeBackend {
         this.journals
           .filter((j) => !referenceType || j.referenceType === referenceType)
           .filter((j) => !ownerId || j.entries.some((e) => e.ownerId === ownerId))
-          .map((j) => ({ ...j, payerId: j.entries[0]?.ownerId, entryCount: j.entries.length, totalAmount: j.totalDebit }))
+          .map((j) => ({ ...j, ownerId: "customer", payerId: j.entries[0]?.ownerId, entryCount: j.entries.length, totalAmount: j.totalDebit }))
           .reverse()
           .slice(page * size, (page + 1) * size),
       );
@@ -250,6 +253,49 @@ export class FakeBackend {
       reversalTransactionId: payment.reversedById,
       pointsRevoked: reward?.totalDebit ?? 0,
     });
+  }
+
+  private manageVouchers(
+    config: InternalAxiosRequestConfig,
+    url: string,
+    body: Partial<VoucherResponse>,
+  ) {
+    const [path, search] = url.split("?");
+    const [, , id, action] = path.split("/");
+    if (id) {
+      const voucher = this.vouchers.find((item) => item.id === id);
+      if (!voucher) return this.problem(config, { status: 404 });
+      if (action === "redeem") {
+        voucher.remainingQuota -= 1;
+        this.balances.A_POIN -= voucher.pointsCost;
+        return this.ok(config, { voucherCode: voucher.code, remainingQuota: voucher.remainingQuota });
+      }
+      if (config.method === "patch") voucher.status = body.status!;
+      return this.ok(config, voucher);
+    }
+    if (config.method === "get") {
+      const query = { ...Object.fromEntries(new URLSearchParams(search)), ...config.params };
+      return this.page(
+        config,
+        this.vouchers
+          .filter((item) => !query.activeOnly || item.status === "ACTIVE")
+          .filter((item) => !query.status || item.status === query.status),
+      );
+    }
+    if (this.vouchers.some((item) => item.code === body.code)) {
+      return this.problem(config, {
+        status: 400,
+        detail: `Voucher dengan kode ${body.code} sudah ada`,
+      });
+    }
+    const voucher = {
+      ...body,
+      id: `voucher-${body.code}`,
+      remainingQuota: body.totalQuota,
+      status: "DRAFT",
+    } as VoucherResponse;
+    this.vouchers.unshift(voucher);
+    return this.ok(config, voucher);
   }
 
   private manageUsers(
