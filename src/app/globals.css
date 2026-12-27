@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* The sign-in page fits one screen: more detail on tall ones, less on short. */
+@custom-variant tall (@media (min-height: 54rem));
+@custom-variant squat (@media (max-height: 42rem));
+
 /*
  * "Label Rak": supermarket shelf labels. Change the look here; components only
  * use these tokens.

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ShieldCheck, ShoppingBasket, Store } from "lucide-react";
+import { ShieldCheck, ShoppingBasket, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,6 +45,11 @@ export function LoginForm() {
     // Warm the kiosk so the redirect after sign-in feels instant.
     router.prefetch("/");
   }, [router]);
+
+  const chosen = DEMO_ACCOUNTS.find(
+    (account) =>
+      account.username === username && account.password === password,
+  );
 
   /** Only fills in the form; signing in stays a separate step. */
   function handleDemo(account: DemoAccount) {
@@ -111,43 +116,35 @@ export function LoginForm() {
           <h2 id="demo-heading" className="text-lg font-bold">
             Coba dengan akun demo
           </h2>
-          <p className="mt-1 text-sm">
-            Pilih akun untuk mengisi form di bawah, lalu tekan Masuk.
-          </p>
-          <ul className="mt-2.5 grid gap-2">
+          <ul className="mt-2.5 grid grid-cols-3 gap-2">
             {DEMO_ACCOUNTS.map((account) => {
               const Icon = ROLE_ICON[account.role];
-              const chosen =
-                username === account.username && password === account.password;
               return (
                 <li key={account.username}>
                   <button
                     type="button"
-                    aria-pressed={chosen}
+                    aria-pressed={account === chosen}
                     disabled={pending !== null}
                     onClick={() => handleDemo(account)}
-                    className="flex min-h-16 w-full items-center justify-between gap-3 rounded-md border border-control px-4 py-2.5 text-left transition-colors duration-150 enabled:hover:border-ink-900 enabled:hover:bg-label aria-pressed:border-ink-900 aria-pressed:bg-surface-muted"
+                    className="flex min-h-18 w-full flex-col items-center justify-center gap-1 rounded-md border border-control px-2 py-2.5 font-bold transition-colors duration-150 enabled:hover:border-ink-900 enabled:hover:bg-label aria-pressed:border-ink-900 aria-pressed:bg-label"
                   >
                     <Icon aria-hidden="true" className="size-6 shrink-0" />
-                    <span className="flex-1">
-                      <span className="block font-bold">{account.title}</span>
-                      <span className="block text-sm">
-                        {account.description}
-                      </span>
-                    </span>
-                    {chosen ? (
-                      <Check aria-hidden="true" className="size-5 shrink-0" />
-                    ) : null}
+                    {account.title}
                   </button>
                 </li>
               );
             })}
           </ul>
+          <p role="status" className="mt-2 min-h-10 text-sm sm:min-h-5">
+            {chosen
+              ? `${chosen.description}. Tekan Masuk.`
+              : "Pilih akun untuk mengisi form, lalu tekan Masuk."}
+          </p>
         </section>
       ) : null}
 
       <form
-        className="mt-8 grid gap-4"
+        className="mt-5 grid gap-3.5"
         onSubmit={(event) => {
           event.preventDefault();
           void handleSignIn(username, password);
