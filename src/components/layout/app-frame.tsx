@@ -1,0 +1,159 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ReceiptText, Store, UserRound } from "lucide-react";
+import {
+  WalletProvider,
+  useWalletContext,
+} from "@/components/providers/wallet-provider";
+import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuthGuard } from "@/hooks/use-auth-guard";
+import { formatMoney, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { BootScreen } from "./boot-screen";
+import { BrandMark } from "./brand-mark";
+
+const NAV = [
+  { href: "/", label: "Belanja", icon: Store },
+  { href: "/ledger", label: "Riwayat", icon: ReceiptText },
+  { href: "/akun", label: "Akun", icon: UserRound },
+];
+
+function Balance({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div>
+      <dt className="text-xs">{label}</dt>
+      <dd className="text-xl font-bold leading-tight tabular-nums">
+        {value ?? <Skeleton className="my-1 h-5 w-24" />}
+      </dd>
+    </div>
+  );
+}
+
+function Header({ pathname }: { pathname: string }) {
+  const { idr, points, loading } = useWalletContext();
+  const fallback = loading ? null : "Belum ada";
+
+  return (
+    <header className="bg-label">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-10 gap-y-3 px-4 py-3.5 sm:px-6">
+        <Link
+          href="/"
+          aria-label="zLedger, ke halaman belanja"
+          className="flex min-h-11 items-center"
+        >
+          <BrandMark />
+        </Link>
+        <nav aria-label="Navigasi utama" className="hidden flex-1 gap-1 lg:flex">
+          {NAV.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={pathname === href ? "page" : undefined}
+              className="flex min-h-11 items-center rounded-md px-4 text-sm font-bold transition-colors duration-150 hover:bg-label-hover aria-[current=page]:bg-ink-900 aria-[current=page]:text-white"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <dl className="flex gap-7">
+          <Balance
+            label="Saldo"
+            value={idr ? formatMoney(idr.balance, "IDR") : fallback}
+          />
+          <Balance
+            label="A-Poin"
+            value={points ? formatNumber(points.balance) : fallback}
+          />
+        </dl>
+      </div>
+    </header>
+  );
+}
+
+function WalletNotice() {
+  const { idr, loading, error, refresh } = useWalletContext();
+  if (loading || (idr && !error)) return null;
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6">
+      <Notice tone="danger">
+        <p className="font-semibold">
+          {error ? "Saldo tidak dapat dimuat" : "Akun ini belum punya dompet"}
+        </p>
+        <p>
+          {error
+            ? (error.detail ?? error.title)
+            : "Anda bisa melihat produk, tetapi belum bisa membayar. Admin dapat membuatkan dompet lewat API."}
+        </p>
+        <Button
+          variant="outline"
+          className="mt-3"
+          onClick={() => void refresh()}
+        >
+          Muat ulang saldo
+        </Button>
+      </Notice>
+    </div>
+  );
+}
+
+/**
+ * Shared shell. Before the browser session is known the page itself is already
+ * rendered, so the shelf shows up without waiting for JavaScript.
+ */
+export function AppFrame({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const authenticated = useAuthGuard();
+
+  if (authenticated === false) {
+    return <BootScreen />;
+  }
+
+  return (
+    <WalletProvider>
+      <a
+        href="#konten"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-ink-900 focus:px-4 focus:py-3 focus:font-bold focus:text-white"
+      >
+        Langsung ke isi halaman
+      </a>
+      <Header pathname={pathname} />
+      <WalletNotice />
+      <main id="konten" tabIndex={-1} className="outline-none">
+        {children}
+      </main>
+      <nav
+        aria-label="Navigasi bawah"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-3">
+          {NAV.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold"
+              >
+                <span
+                  className={cn(
+                    "grid h-7 w-14 place-items-center rounded-md transition-colors duration-150",
+                    active && "bg-label",
+                  )}
+                >
+                  <Icon aria-hidden="true" className="size-5" />
+                </span>
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </WalletProvider>
+  );
+}

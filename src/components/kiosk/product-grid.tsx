@@ -1,127 +1,142 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Plus, SearchX } from "lucide-react";
+import { useDeferredValue, useState } from "react";
+import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { addToCart, useCart } from "@/lib/cart";
 import {
   CATEGORIES,
   PRODUCTS,
   type Product,
   type ProductCategory,
 } from "@/lib/catalog";
-import { formatMoney } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { ProductIcon, productTone } from "./product-icon";
+import { formatMoney, formatNumber } from "@/lib/format";
 
-export function ProductGrid({
-  query,
-  onAdd,
-}: {
-  query: string;
-  onAdd: (product: Product) => void;
-}) {
+/** Shelf price: the thousands are what a shopper reads first. */
+function ShelfPrice({ price }: { price: number }) {
+  const text = formatNumber(price);
+  const cut = text.lastIndexOf(".");
+  return (
+    <span
+      aria-hidden="true"
+      className="mt-auto flex items-start gap-1 bg-label px-3 pb-2 pt-2.5 font-extrabold leading-none tracking-tight transition-colors duration-150 [font-stretch:75%] group-hover:bg-label-hover"
+    >
+      <span className="mt-0.5 text-sm">Rp</span>
+      <span className="text-[2.5rem] leading-[0.9]">
+        {cut < 0 ? text : text.slice(0, cut)}
+      </span>
+      {cut < 0 ? null : (
+        <span className="text-xl leading-none">{text.slice(cut + 1)}</span>
+      )}
+    </span>
+  );
+}
+
+function ShelfLabel({ product, qty }: { product: Product; qty: number }) {
+  return (
+    <li className="flex">
+      <button
+        type="button"
+        onClick={() => addToCart(product)}
+        className="group relative flex w-full flex-col overflow-hidden rounded-md border border-border bg-surface text-left transition-[border-color,transform] duration-150 hover:border-ink-900 active:scale-[0.98]"
+      >
+        <span className="px-3 pt-2.5 text-sm font-semibold leading-tight">
+          {product.name}
+        </span>
+        <span className="px-3 pb-2.5 pt-0.5 text-xs text-ink-500">
+          {product.unit}
+        </span>
+        <ShelfPrice price={product.price} />
+        <span className="sr-only">{formatMoney(product.price, "IDR")}</span>
+        <span className="px-3 py-2.5 text-sm font-bold">
+          {qty ? `${qty} di keranjang` : "Tambah"}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+export function ProductGrid() {
+  const [query, setQuery] = useState("");
   const [category, setCategory] = useState<ProductCategory | "Semua">("Semua");
+  const needle = useDeferredValue(query).trim().toLowerCase();
+  const lines = useCart();
+  const qty = new Map(lines.map((line) => [line.product.id, line.qty]));
 
-  const products = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return PRODUCTS.filter((product) => {
-      const matchesCategory =
-        category === "Semua" || product.category === category;
-      const matchesQuery =
-        needle.length === 0 || product.name.toLowerCase().includes(needle);
-      return matchesCategory && matchesQuery;
-    });
-  }, [category, query]);
+  const products = PRODUCTS.filter(
+    (product) =>
+      (category === "Semua" || product.category === category) &&
+      product.name.toLowerCase().includes(needle),
+  );
 
   return (
-    <section aria-labelledby="catalog-heading" className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 id="catalog-heading" className="text-[13px] font-bold tracking-tight">
-          Belanja kebutuhan
-        </h2>
-        <span className="text-[11px] font-medium text-ink-400">
-          {products.length} produk
-        </span>
-      </div>
-
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        {CATEGORIES.map((item) => {
-          const active = category === item;
-          return (
+    <section aria-labelledby="catalog-heading">
+      <h1 id="catalog-heading" className="sr-only">
+        Belanja
+      </h1>
+      <div className="sticky top-0 z-20 -mx-4 bg-surface px-4 pb-3 pt-4 sm:-mx-6 sm:px-6">
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-ink-500"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Cari produk"
+            aria-label="Cari produk"
+            className="pl-11"
+          />
+        </div>
+        <div
+          role="group"
+          aria-label="Kategori"
+          className="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6"
+        >
+          {CATEGORIES.map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setCategory(item)}
-              aria-pressed={active}
-              className={cn(
-                "shrink-0 rounded-full border px-3.5 py-1.5 text-[12px] font-semibold transition-colors duration-200",
-                active
-                  ? "border-brand-500 bg-brand-500 text-white"
-                  : "border-border bg-surface text-ink-500 hover:border-ink-400/40 hover:text-ink-900",
-              )}
+              aria-pressed={category === item}
+              className="min-h-11 shrink-0 rounded-md border border-control bg-surface px-3.5 text-sm font-semibold transition-colors duration-150 hover:border-ink-900 aria-pressed:border-ink-900 aria-pressed:bg-ink-900 aria-pressed:text-white"
             >
               {item}
             </button>
-          );
-        })}
-      </div>
-
-      {products.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border bg-surface px-6 py-10 text-center">
-          <SearchX className="size-6 text-ink-400" />
-          <p className="text-[13px] font-semibold">Produk tidak ditemukan</p>
-          <p className="text-[12px] text-ink-500">
-            Coba kata kunci atau kategori lain.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          {products.map((product) => (
-            <article
-              key={product.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-[border-color,box-shadow] duration-200 ease-out hover:border-ink-400/30 hover:shadow-sm"
-            >
-              <div
-                className={cn(
-                  "relative grid h-24 place-items-center",
-                  productTone(product.category),
-                )}
-              >
-                <ProductIcon
-                  category={product.category}
-                  className="size-8 opacity-80"
-                />
-                {product.badge ? (
-                  <span className="absolute left-2 top-2 rounded-full bg-brand-500 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
-                    {product.badge}
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="flex flex-1 flex-col p-3">
-                <p className="line-clamp-2 text-[12px] font-semibold leading-snug">
-                  {product.name}
-                </p>
-                <p className="mt-0.5 text-[10px] font-medium text-ink-400">
-                  {product.unit}
-                </p>
-
-                <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
-                  <p className="text-[13px] font-bold tabular-nums">
-                    {formatMoney(product.price, "IDR")}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => onAdd(product)}
-                    aria-label={`Tambah ${product.name} ke keranjang`}
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-500 text-white transition-colors duration-200 hover:bg-brand-600 active:bg-brand-700"
-                  >
-                    <Plus className="size-4" strokeWidth={2.5} />
-                  </button>
-                </div>
-              </div>
-            </article>
           ))}
         </div>
+      </div>
+
+      <p role="status" className="sr-only">
+        {products.length} produk ditampilkan
+      </p>
+      {products.length === 0 ? (
+        <div className="rounded-md bg-surface-muted px-5 py-8">
+          <p className="text-lg font-bold">Produk tidak ditemukan</p>
+          <p className="mt-1">Coba kata yang lebih pendek atau lihat semua rak.</p>
+          <Button
+            variant="outline"
+            className="mt-4"
+            onClick={() => {
+              setQuery("");
+              setCategory("Semua");
+            }}
+          >
+            Tampilkan semua produk
+          </Button>
+        </div>
+      ) : (
+        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+          {products.map((product) => (
+            <ShelfLabel
+              key={product.id}
+              product={product}
+              qty={qty.get(product.id) ?? 0}
+            />
+          ))}
+        </ul>
       )}
     </section>
   );

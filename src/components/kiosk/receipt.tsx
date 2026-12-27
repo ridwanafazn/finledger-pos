@@ -1,0 +1,70 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { JournalPanel } from "@/components/journal/journal-panel";
+import { Button } from "@/components/ui/button";
+import { formatMoney, formatNumber } from "@/lib/format";
+import type { CheckoutResponse } from "@/types/api";
+
+export type PointsState = "none" | "pending" | "credited" | "late";
+
+function pointsMessage(state: PointsState, earned: number): string {
+  const points = formatNumber(earned);
+  switch (state) {
+    case "pending":
+      return `${points} poin sedang dikirim ke dompet Anda.`;
+    case "credited":
+      return `${points} poin sudah masuk ke dompet Anda.`;
+    case "late":
+      return `${points} poin belum masuk. Poin tetap tercatat dan masuk otomatis setelah antreannya diproses.`;
+    default:
+      return "Belanja ini tidak menghasilkan poin.";
+  }
+}
+
+export function Receipt({
+  result,
+  points,
+  onDone,
+}: {
+  result: CheckoutResponse;
+  points: PointsState;
+  onDone: () => void;
+}) {
+  const heading = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    // Two receipts exist (sheet and sidebar); only the visible one takes focus.
+    if (heading.current?.offsetParent) heading.current.focus();
+  }, []);
+
+  return (
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+        <p
+          ref={heading}
+          tabIndex={-1}
+          className="mb-4 text-lg font-bold leading-snug outline-none"
+        >
+          Pembayaran {formatMoney(result.totalAmount, "IDR")} berhasil
+        </p>
+        <JournalPanel transactionId={result.transactionId} />
+        <p
+          role="status"
+          className="mt-3 rounded-md border border-border px-3.5 py-3 text-sm"
+        >
+          {pointsMessage(points, result.pointsEarned ?? 0)}
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 border-t border-border px-5 py-4">
+        <Button variant="outline" size="lg" asChild>
+          <Link href={`/ledger?tx=${result.transactionId}`}>Buka riwayat</Link>
+        </Button>
+        <Button size="lg" onClick={onDone}>
+          Belanja lagi
+        </Button>
+      </div>
+    </>
+  );
+}

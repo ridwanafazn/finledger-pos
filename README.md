@@ -1,9 +1,8 @@
 # zLedger
 
 A retail kiosk demo built on the **FinLedger Engine** — a high-concurrency double-entry
-ledger backend. zLedger looks and flows like a consumer grocery app: browse products, add
-to cart, pay with IDR and A-Poin, then watch every mutation land in an immutable audit
-trail.
+ledger backend. Browse a supermarket shelf, add to cart, pay
+with IDR and A-Poin, then open the balanced journal behind every purchase.
 
 ## Demo Accounts
 
@@ -24,23 +23,23 @@ merchant `NEXT_PUBLIC_MERCHANT_ID` (default `merch-001`).
 
 ## What It Demonstrates
 
-1. **Alfagift-style shopping flow** — search, categories, product shelf, cart, checkout.
+1. **Shopping flow** — search, categories, product shelf, cart, checkout.
 2. **Multi-tender payment** — split a cart between IDR balance and A-Poin.
 3. **Idempotent checkout** — one `X-Idempotency-Key` per business action, sent in both the
    header and the `idempotencyKey` body field.
-4. **Immutable audit trail** — a separate `/ledger` page (not part of the shopping flow)
-   showing paired debit/credit entries, with new rows flashing green (credit) or red (debit).
+4. **Two-sided journal** — the receipt and `/ledger` show where value left and where it landed,
+   balanced per currency.
 5. **Proof Center** — a separate `/proof` page with four runnable proofs: idempotency
    (5 requests, 1 transaction), concurrency (20 redemptions against quota 5), ledger
    integrity (reconciliation), and live system metrics from Prometheus.
-5. **RFC 7807 errors** — every failure is rendered from the backend problem payload.
+6. **RFC 7807 errors** — every failure is rendered from the backend problem payload.
 
 ## Tech Stack
 
 - Next.js 16 (App Router), React 19, TypeScript
-- Tailwind CSS v4, Plus Jakarta Sans, shadcn-style primitives
+- Tailwind CSS v4, Archivo, Radix Dialog
 - Axios with request/response interceptors
-- Framer Motion, Sonner, Lucide
+- Sonner, Lucide
 
 ## Getting Started
 
@@ -76,16 +75,20 @@ zledger-pos/
 │   └── 02_AGENT_TASKS.md    # Phased implementation roadmap
 ├── src/
 │   ├── app/                 # App Router entry, layout, global styles
-│   │   ├── ledger/          # standalone audit trail page
+│   │   ├── (app)/           # shop, history, account and proof pages, one shell
+│   │   ├── login/           # sign-in
 │   │   └── api/backend/     # same-origin proxy to the FinLedger Engine
 │   ├── components/
 │   │   ├── account/         # profile panel
-│   │   ├── audit/           # ledger panel (light)
-│   │   ├── kiosk/           # header, wallet, catalog, cart, checkout
-│   │   ├── layout/          # shell, bottom tabs, brand
+│   │   ├── audit/           # transaction history
+│   │   ├── auth/            # login form
+│   │   ├── journal/         # two-sided journal view
+│   │   ├── kiosk/           # shelf, cart, checkout, receipt, vouchers
+│   │   ├── layout/          # shell, navigation, brand
+│   │   ├── proof/           # proof page labs
 │   │   ├── providers/       # wallet context
 │   │   └── ui/              # primitives
-│   ├── hooks/               # wallet, profile, mutations, session
+│   ├── hooks/               # wallet, profile, transactions, session
 │   ├── lib/                 # api client, idempotency, catalog, format
 │   └── types/               # API types
 ├── .env.example
@@ -97,14 +100,13 @@ zledger-pos/
 
 | Route | Audience | Purpose |
 |---|---|---|
-| `/` | Shopper | Alfagift-style kiosk: wallet, catalog, cart, checkout |
+| `/` | Shopper | Shelf, cart, checkout, vouchers |
+| `/akun` | Shopper | Profile, links, sign-out |
 | `/login` | Shopper | JWT sign-in |
-| `/ledger` | Technical reviewer | Audit trail with paired debit/credit entries |
+| `/ledger` | Everyone | Transaction history with two-sided journals |
 | `/proof` | Technical reviewer | Runnable evidence for idempotency, concurrency, integrity, metrics |
 
-The audit page is intentionally **not** in the bottom navigation. It is reachable from
-the account panel ("Audit trail") and from the checkout success banner, so a
-non-technical shopper never lands on it by accident.
+`/proof` is linked from the account page.
 
 ## API Surface
 
@@ -120,6 +122,7 @@ Only these endpoints are used. Anything else is out of scope.
 | `GET` | `/ledger/accounts/{accountId}/mutations` | no |
 | `POST` | `/ledger/checkout` | header + body |
 | `GET` | `/ledger/transactions` | no |
+| `GET` | `/ledger/transactions/{id}` | no |
 | `GET` | `/vouchers` | no |
 | `POST` | `/vouchers/{voucherId}/redeem` | header |
 | `GET` | `/admin/outbox` | no |

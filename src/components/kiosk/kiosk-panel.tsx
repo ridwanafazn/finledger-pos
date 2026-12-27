@@ -1,173 +1,138 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, X } from "lucide-react";
-import { toast } from "sonner";
-import { formatMoney, formatNumber, shortId } from "@/lib/format";
-import type { Product } from "@/lib/catalog";
-import type { CartLine } from "@/lib/cart";
 import { useWalletContext } from "@/components/providers/wallet-provider";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { cartCount, cartTotal, clearCart, useCart } from "@/lib/cart";
+import { formatMoney } from "@/lib/format";
 import type { CheckoutResponse } from "@/types/api";
-import { CartBar } from "./cart-bar";
-import { CartSheet } from "./cart-sheet";
-import { KioskHeader } from "./kiosk-header";
+import { Checkout } from "./checkout";
 import { ProductGrid } from "./product-grid";
-import { PromoBanner } from "./promo-banner";
+import { Receipt, type PointsState } from "./receipt";
 import { VoucherSection } from "./voucher-section";
-import { WalletCard } from "./wallet-card";
 
-const POINTS_REFRESH_DELAYS_MS = [3_000, 8_000];
+/** Points arrive asynchronously, so the wallet is checked again a few times. */
+const POINTS_CHECKS_MS = [1_500, 4_000, 9_000, 20_000];
+const POINTS_LATE_MS = 22_000;
 
-export function KioskPanel({
-  onOpenAccount,
-  onViewLedger,
-}: {
-  onOpenAccount: () => void;
-  onViewLedger: () => void;
-}) {
-  const { idr, points, loading, error, refresh } = useWalletContext();
-  const [query, setQuery] = useState("");
-  const [lines, setLines] = useState<CartLine[]>([]);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [lastCheckout, setLastCheckout] = useState<CheckoutResponse | null>(
-    null,
-  );
+interface Paid {
+  result: CheckoutResponse;
+  /** Points balance once the reward is in; null when it cannot be known. */
+  target: number | null;
+  late: boolean;
+}
 
-  function addProduct(product: Product) {
-    setLines((previous) => {
-      const existing = previous.find(
-        (line) => line.product.id === product.id,
-      );
-      if (existing) {
-        return previous.map((line) =>
-          line.product.id === product.id
-            ? { ...line, qty: line.qty + 1 }
-            : line,
-        );
-      }
-      return [...previous, { product, qty: 1 }];
+export function KioskPanel() {
+  const { points, refresh } = useWalletContext();
+  const lines = useCart();
+  const count = cartCount(lines);
+  const total = cartTotal(lines);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [paid, setPaid] = useState<Paid | null>(null);
+
+  function handlePaid(result: CheckoutResponse, pointsUsed: number) {
+    const earned = result.pointsEarned ?? 0;
+    setPaid({
+      result,
+      target: points ? points.balance - pointsUsed + earned : null,
+      late: false,
     });
-  }
-
-  function changeQty(productId: string, delta: number) {
-    setLines((previous) =>
-      previous
-        .map((line) =>
-          line.product.id === productId
-            ? { ...line, qty: line.qty + delta }
-            : line,
-        )
-        .filter((line) => line.qty > 0),
-    );
-  }
-
-  function removeLine(productId: string) {
-    setLines((previous) =>
-      previous.filter((line) => line.product.id !== productId),
-    );
-  }
-
-  function handleSuccess(result: CheckoutResponse) {
-    setLines([]);
-    setLastCheckout(result);
+    clearCart();
     void refresh();
-    // Points are credited asynchronously, so look again once they should be in.
-    if (result.pointsEarned) {
-      POINTS_REFRESH_DELAYS_MS.forEach((delay) =>
+    if (earned > 0) {
+      POINTS_CHECKS_MS.forEach((delay) =>
         window.setTimeout(() => void refresh(), delay),
       );
+      window.setTimeout(
+        () =>
+          setPaid((current) =>
+            current?.result.transactionId === result.transactionId
+              ? { ...current, late: true }
+              : current,
+          ),
+        POINTS_LATE_MS,
+      );
     }
-    toast.success("Pembayaran berhasil", {
-      description: `Transaksi ${shortId(result.transactionId, 12)}, ${formatMoney(
-        result.totalAmount,
-        result.currency,
-      )}`,
-    });
   }
 
-  const count = lines.reduce((sum, line) => sum + line.qty, 0);
-  const total = lines.reduce(
-    (sum, line) => sum + line.product.price * line.qty,
-    0,
+  function pointsState({ result, target, late }: Paid): PointsState {
+    if (!result.pointsEarned) return "none";
+    if (target !== null && points && points.balance >= target) return "credited";
+    return late ? "late" : "pending";
+  }
+
+  function closeReceipt() {
+    setPaid(null);
+    setSheetOpen(false);
+  }
+
+  // A new cart replaces the last receipt.
+  const receipt = paid && count === 0 ? paid : null;
+  const title = receipt ? "Transaksi selesai" : "Keranjang";
+  const body = receipt ? (
+    <Receipt
+      result={receipt.result}
+      points={pointsState(receipt)}
+      onDone={closeReceipt}
+    />
+  ) : (
+    <Checkout onPaid={handlePaid} />
   );
 
   return (
-    <div className="w-full">
-      <KioskHeader
-        query={query}
-        onQueryChange={setQuery}
-        onOpenAccount={onOpenAccount}
-      />
-
-      <div className="mx-auto w-full max-w-2xl space-y-5 px-4 pb-44 pt-4 sm:px-6 lg:pb-32">
-        {lastCheckout ? (
-          <div className="flex items-start gap-3 rounded-2xl border border-credit/20 bg-credit/5 p-4">
-            <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-credit" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold">Pembayaran berhasil</p>
-              <p className="mt-0.5 text-[11px] text-ink-500">
-                ID transaksi{" "}
-                <span className="font-mono">
-                  {shortId(lastCheckout.transactionId, 12)}
-                </span>
-              </p>
-              {lastCheckout.pointsEarned ? (
-                <p className="mt-0.5 text-[11px] text-ink-500">
-                  {formatNumber(lastCheckout.pointsEarned)} A-Poin segera masuk ke
-                  dompet Anda
-                </p>
-              ) : null}
-              <button
-                type="button"
-                onClick={onViewLedger}
-                className="mt-2 text-[11px] font-semibold text-brand-600 hover:underline"
-              >
-                Lihat di ledger
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => setLastCheckout(null)}
-              aria-label="Tutup notifikasi"
-              className="grid size-7 shrink-0 place-items-center rounded-lg text-ink-400 transition-colors hover:bg-black/5 hover:text-ink-700"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
-        ) : null}
-
-        <WalletCard
-          idr={idr}
-          points={points}
-          loading={loading}
-          error={error}
-          onRetry={() => void refresh()}
-          onViewLedger={onViewLedger}
-        />
-
-        <PromoBanner />
-
+    <div className="mx-auto max-w-7xl gap-8 px-4 pb-44 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:pb-12">
+      <div>
+        <ProductGrid />
         <VoucherSection />
-
-        <ProductGrid query={query} onAdd={addProduct} />
       </div>
 
-      <CartBar
-        count={count}
-        total={total}
-        onCheckout={() => setCartOpen(true)}
-      />
+      <aside
+        aria-label={title}
+        className="sticky top-4 mt-4 hidden max-h-[calc(100dvh-2rem)] flex-col self-start rounded-lg border border-border lg:flex"
+      >
+        <h2 className="px-5 pb-2 pt-4 text-2xl font-bold tracking-tight">
+          {title}
+        </h2>
+        {body}
+      </aside>
 
-      <CartSheet
-        open={cartOpen}
-        onOpenChange={setCartOpen}
-        lines={lines}
-        idrBalance={idr?.balance ?? 0}
-        pointsBalance={points?.balance ?? 0}
-        onQtyChange={changeQty}
-        onRemove={removeLine}
-        onSuccess={handleSuccess}
-      />
+      <p role="status" className="sr-only">
+        {count > 0
+          ? `Keranjang berisi ${count} barang, total ${formatMoney(total, "IDR")}`
+          : ""}
+      </p>
+
+      {count > 0 ? (
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-surface px-4 py-2.5 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className="mx-auto flex min-h-13 w-full max-w-lg items-center justify-between gap-3 rounded-md bg-ink-900 px-4 font-bold text-white transition-colors duration-150 hover:bg-ink-700"
+          >
+            <span>Keranjang, {count} barang</span>
+            <span className="tabular-nums">{formatMoney(total, "IDR")}</span>
+          </button>
+        </div>
+      ) : null}
+
+      <Dialog
+        open={sheetOpen}
+        onOpenChange={(open) => (open ? setSheetOpen(true) : closeReceipt())}
+      >
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            // The cart button that opened the sheet is gone once the cart is empty.
+            if (count > 0) return;
+            event.preventDefault();
+            document.getElementById("konten")?.focus();
+          }}
+        >
+          <DialogTitle className="px-5 pb-2 pr-14 pt-4 text-2xl font-bold tracking-tight">
+            {title}
+          </DialogTitle>
+          {body}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

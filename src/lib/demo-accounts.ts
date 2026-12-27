@@ -23,21 +23,21 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     password: process.env.NEXT_PUBLIC_DEMO_CUSTOMER_PASSWORD ?? "customer123",
     role: "CUSTOMER",
     title: "Customer",
-    description: "Belanja di kiosk, pakai voucher, dan lihat ledger.",
+    description: "Belanja, tukar poin, dan lihat jurnalnya",
   },
   {
     username: "merchant",
     password: process.env.NEXT_PUBLIC_DEMO_MERCHANT_PASSWORD ?? "merchant123",
     role: "MERCHANT",
     title: "Merchant",
-    description: "Sisi penerima pembayaran: checkout dan redeem.",
+    description: "Lihat aplikasi dari sisi toko",
   },
   {
     username: "admin",
     password: process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD ?? "admin123",
     role: "ADMIN",
     title: "Admin",
-    description: "Akses penuh, termasuk Proof Center dan rekonsiliasi.",
+    description: "Akses penuh, termasuk uji bukti dan rekonsiliasi",
   },
 ];
 

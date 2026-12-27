@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
+const archivo = Archivo({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-plus-jakarta",
-  weight: ["400", "500", "600", "700", "800"],
+  // The width axis sets the condensed shelf prices from the same file.
+  axes: ["wdth"],
+  variable: "--font-archivo",
 });
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
     template: "%s - zLedger",
   },
   description:
-    "zLedger — kiosk belanja dengan checkout multi-tender, idempotency, dan audit trail double-entry dari FinLedger Engine.",
+    "Kiosk belanja zLedger. Bayar dengan saldo dan A-Poin, lalu lihat jurnal dua sisi dari setiap transaksi.",
   applicationName: "zLedger",
 };
 
@@ -24,26 +25,21 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#e31e24",
+  themeColor: "#ffcf1a",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" className={jakarta.variable}>
-      <body className="min-h-dvh bg-surface-muted font-sans text-ink-900 antialiased">
+    <html lang="id" className={archivo.variable}>
+      <body className="min-h-dvh">
         {children}
         <Toaster
           position="top-center"
           theme="light"
-          richColors
           closeButton
-          toastOptions={{
-            classNames: {
-              toast: "rounded-2xl border border-border shadow-sm",
-            },
-          }}
+          toastOptions={{ classNames: { toast: "!rounded-md !text-sm !font-sans" } }}
         />
       </body>
     </html>

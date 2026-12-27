@@ -3,59 +3,31 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 export const Dialog = DialogPrimitive.Root;
-export const DialogTrigger = DialogPrimitive.Trigger;
-export const DialogClose = DialogPrimitive.Close;
+export const DialogTitle = DialogPrimitive.Title;
 
+/** Bottom sheet on phones, centred from the sm breakpoint. */
 export function DialogContent({
-  className,
   children,
   ...props
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink-900/60" />
       <DialogPrimitive.Content
-        className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-surface p-6 shadow-lg focus:outline-none",
-          className,
-        )}
+        aria-describedby={undefined}
+        className="animate-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-lg bg-surface pb-[env(safe-area-inset-bottom)] sm:bottom-6 sm:rounded-lg"
         {...props}
       >
         {children}
         <DialogPrimitive.Close
           aria-label="Tutup"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-500 transition-colors hover:bg-black/5 hover:text-ink-900"
+          className="absolute right-2 top-2 grid size-11 place-items-center rounded-md transition-colors duration-150 hover:bg-surface-muted"
         >
-          <X className="size-4" />
+          <X aria-hidden="true" className="size-5" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
-  );
-}
-
-export function DialogTitle({
-  className,
-  ...props
-}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>) {
-  return (
-    <DialogPrimitive.Title
-      className={cn("text-base font-semibold tracking-tight", className)}
-      {...props}
-    />
-  );
-}
-
-export function DialogDescription({
-  className,
-  ...props
-}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>) {
-  return (
-    <DialogPrimitive.Description
-      className={cn("mt-1.5 text-[13px] leading-relaxed text-ink-500", className)}
-      {...props}
-    />
   );
 }

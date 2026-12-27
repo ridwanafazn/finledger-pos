@@ -1,17 +1,15 @@
 import { cn } from "@/lib/utils";
 
+/** The name set like the big digits on a shelf label. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span
-      aria-hidden="true"
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-sm",
+        "text-2xl font-extrabold leading-none tracking-tight [font-stretch:85%]",
         className,
       )}
     >
-      <span className="text-[18px] font-extrabold leading-none tracking-tight">
-        z
-      </span>
+      zLedger
     </span>
   );
 }

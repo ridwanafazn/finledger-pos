@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { api, toApiProblem } from "@/lib/api";
-import { getWalletOwnerId } from "@/lib/auth";
+import { getWalletOwnerId, hasSession } from "@/lib/auth";
 import type { AccountResponse, ApiProblem, PageResponse } from "@/types/api";
 
 interface WalletContextValue {
@@ -58,6 +58,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [apply]);
 
   useEffect(() => {
+    if (!hasSession()) return;
     let cancelled = false;
     fetchWallet()
       .then((next) => {

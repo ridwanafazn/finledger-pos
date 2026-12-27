@@ -11,7 +11,6 @@ export interface Product {
   category: ProductCategory;
   price: number;
   unit: string;
-  badge?: string;
 }
 
 /**
@@ -21,72 +20,70 @@ export interface Product {
 export const PRODUCTS: Product[] = [
   {
     id: "beras-pandan-5kg",
-    name: "Beras Pandan Wangi 5 kg",
+    name: "Beras Pandan Wangi",
     category: "Sembako",
     price: 72_000,
     unit: "5 kg",
-    badge: "Hemat",
   },
   {
     id: "minyak-goreng-2l",
-    name: "Minyak Goreng Sawit 2 L",
+    name: "Minyak Goreng Sawit",
     category: "Sembako",
     price: 38_500,
     unit: "2 L",
   },
   {
     id: "telur-ayam-1kg",
-    name: "Telur Ayam Negeri 1 kg",
+    name: "Telur Ayam Negeri",
     category: "Sembako",
     price: 28_000,
     unit: "1 kg",
   },
   {
     id: "indomie-goreng-5",
-    name: "Indomie Goreng 5 bungkus",
+    name: "Indomie Goreng",
     category: "Makanan",
     price: 15_000,
-    unit: "5 pcs",
-    badge: "Favorit",
+    unit: "5 bungkus",
   },
   {
     id: "susu-ultra-1l",
-    name: "Susu UHT Full Cream 1 L",
+    name: "Susu UHT Full Cream",
     category: "Minuman",
     price: 19_800,
     unit: "1 L",
   },
   {
     id: "teh-botol-6",
-    name: "Teh Botol Sosro 6 botol",
+    name: "Teh Botol Sosro",
     category: "Minuman",
     price: 24_000,
-    unit: "6 pcs",
+    unit: "6 botol",
   },
   {
     id: "kopi-kapal-api",
-    name: "Kopi Kapal Api 165 g",
+    name: "Kopi Kapal Api",
     category: "Minuman",
     price: 21_000,
     unit: "165 g",
   },
   {
     id: "chitato-68g",
-    name: "Chitato Sapi Panggang 68 g",
+    name: "Chitato Sapi Panggang",
     category: "Snack",
     price: 12_500,
     unit: "68 g",
   },
   {
     id: "sabun-lifebuoy-4",
-    name: "Sabun Lifebuoy 4 x 75 g",
+    name: "Sabun Lifebuoy",
     category: "Perawatan",
     price: 18_500,
-    unit: "4 pcs",
+    unit: "4 x 75 g",
   },
   {
     id: "pepsodent-190g",
-    name: "Pepsodent Herbal 190 g",
+    name: "Pepsodent Herbal",
     category: "Perawatan",
     price: 14_500,
     unit: "190 g",

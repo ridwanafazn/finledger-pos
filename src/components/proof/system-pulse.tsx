@@ -1,22 +1,20 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSystemMetrics } from "@/hooks/use-system-metrics";
 import { formatNumber, formatTime } from "@/lib/format";
-import { ProofSection, StatBox, Verdict } from "./proof-ui";
+import { ProofSection, StatBox, StatList, Verdict } from "./proof-ui";
 
 export function SystemPulse() {
   const { metrics, loading, error, refresh } = useSystemMetrics();
 
   return (
     <ProofSection
-      title="System"
+      title="Kondisi backend saat ini"
       description="Metrik diambil server-side dari endpoint Prometheus backend. Angka ini berasal dari JVM, connection pool, HTTP server, dan Kafka yang benar-benar berjalan."
       action={
-        <Button variant="outline" size="sm" onClick={() => void refresh()}>
-          <RefreshCw className="size-4" />
+        <Button variant="outline" onClick={() => void refresh()}>
           Muat ulang
         </Button>
       }
@@ -26,14 +24,14 @@ export function SystemPulse() {
       {loading && !metrics ? (
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {Array.from({ length: 9 }).map((_, index) => (
-            <Skeleton key={index} className="h-20 rounded-xl" />
+            <Skeleton key={index} className="h-20" />
           ))}
         </div>
       ) : null}
 
       {metrics ? (
-        <div className="mt-4 space-y-4">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="mt-6 space-y-6">
+          <StatList>
             <StatBox
               label="Checkout diproses"
               value={formatNumber(metrics.checkout.count)}
@@ -76,9 +74,9 @@ export function SystemPulse() {
               label="Selisih rekonsiliasi"
               value={formatNumber(metrics.reconciliation.discrepanciesLast)}
             />
-          </div>
+          </StatList>
 
-          <p className="text-[11px] text-ink-500">
+          <p className="text-sm text-ink-700">
             Diperbarui {formatTime(metrics.fetchedAt)}. Data disegarkan setiap
             lima detik.
           </p>

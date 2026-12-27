@@ -10,16 +10,11 @@ export function CacheRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[11px] text-ink-500">{label}</span>
-      <span
-        className={cn(
-          "truncate text-[11px] font-medium text-ink-700",
-          mono && "font-mono text-[10px]",
-        )}
-      >
+    <div className="flex flex-wrap justify-between gap-x-4 border-b border-border py-2 text-sm">
+      <dt className="text-ink-700">{label}</dt>
+      <dd className={cn("break-all font-semibold", mono && "font-mono text-xs")}>
         {value}
-      </span>
+      </dd>
     </div>
   );
 }

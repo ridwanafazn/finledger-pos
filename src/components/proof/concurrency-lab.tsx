@@ -1,11 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { runConcurrencyBurst, type ConcurrencyBurst } from "@/lib/proof";
-import { cn } from "@/lib/utils";
-import { ProofSection, StatBox, Verdict } from "./proof-ui";
+import {
+  ProofSection,
+  ResultTable,
+  StatBox,
+  StatList,
+  StatusText,
+  Verdict,
+} from "./proof-ui";
 
 export function ConcurrencyLab() {
   const [running, setRunning] = useState(false);
@@ -37,29 +42,22 @@ export function ConcurrencyLab() {
 
   return (
     <ProofSection
-      title="Concurrency"
-      description="Dua puluh pemilik berbeda menebas voucher berkuota lima secara bersamaan. Pessimistic lock pada baris voucher harus membuat tepat lima berhasil dan tidak pernah minus."
+      title="Kuota lima, dua puluh peminat"
+      description="Dua puluh pemilik berbeda menukar voucher berkuota lima secara bersamaan. Pessimistic lock pada baris voucher harus membuat tepat lima berhasil dan tidak pernah minus."
       action={
-        <Button onClick={handleRun} disabled={running} size="sm">
-          {running ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              Menjalankan
-            </>
-          ) : (
-            <>
-              <Play className="size-4" />
-              Jalankan 20 redeem
-            </>
-          )}
+        <Button
+          onClick={() => void (running ? undefined : handleRun())}
+          aria-busy={running}
+        >
+          {running ? "Menjalankan" : "Jalankan 20 penukaran"}
         </Button>
       }
     >
       {error ? <Verdict ok={false}>{error}</Verdict> : null}
 
       {burst ? (
-        <div className="mt-4 space-y-4">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-6 space-y-6">
+          <StatList>
             <StatBox label="Request" value={String(burst.results.length)} />
             <StatBox label="Berhasil" value={String(success)} />
             <StatBox label="Ditolak" value={String(rejected)} />
@@ -68,7 +66,7 @@ export function ConcurrencyLab() {
               value={String(remainingQuota)}
               hint={`dari ${burst.voucher.totalQuota}`}
             />
-          </div>
+          </StatList>
 
           <Verdict ok={passed}>
             {passed
@@ -76,36 +74,24 @@ export function ConcurrencyLab() {
               : "Hasil tidak sesuai. Periksa jumlah keberhasilan dan sisa kuota."}
           </Verdict>
 
-          <div className="overflow-hidden rounded-xl border border-border">
-            <div className="grid grid-cols-[1fr_70px_100px] gap-2 border-b border-border bg-surface-muted px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-400">
-              <span>Pemilik</span>
-              <span>Status</span>
-              <span>Sisa kuota</span>
-            </div>
+          <ResultTable
+            caption="Hasil per pemilik"
+            columns={["Pemilik", "Status", "Sisa kuota"]}
+          >
             {burst.results.map((result) => (
-              <div
-                key={result.ownerId}
-                className="grid grid-cols-[1fr_70px_100px] items-center gap-2 border-b border-border px-3 py-2 last:border-b-0"
-              >
-                <span className="truncate font-mono text-[11px] text-ink-700">
-                  {result.ownerId}
-                </span>
-                <span
-                  className={cn(
-                    "text-[12px] font-semibold",
-                    result.ok ? "text-credit" : "text-debit",
-                  )}
-                >
-                  {result.status}
-                </span>
-                <span className="text-[11px] tabular-nums text-ink-500">
+              <tr key={result.ownerId}>
+                <td className="break-all font-mono text-xs">{result.ownerId}</td>
+                <td>
+                  <StatusText ok={result.ok} status={result.status} />
+                </td>
+                <td>
                   {result.ok
                     ? String(result.remainingQuota ?? 0)
-                    : (result.errorCode ?? "ditolak")}
-                </span>
-              </div>
+                    : (result.errorCode ?? "Tidak dapat")}
+                </td>
+              </tr>
             ))}
-          </div>
+          </ResultTable>
         </div>
       ) : null}
     </ProofSection>

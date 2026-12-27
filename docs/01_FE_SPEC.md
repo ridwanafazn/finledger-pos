@@ -10,16 +10,16 @@
 
 Web kiosk **zLedger** di atas **FinLedger Engine** (backend double-entry ledger berkonkurensi tinggi).
 Tujuan utama: **demonstrasi ke tech recruiter** bahwa backend sanggup menangani idempotency,
-multi-tender, dan konkurensi — lewat UI retail yang terasa seperti aplikasi Alfagift.
+multi-tender, dan konkurensi, lewat kiosk belanja yang memperlihatkan jurnal dua sisi.
 
-Bukan internal tool. Standar acuan visual: **Alfagift** untuk alur belanja, **Stripe/Vercel**
-untuk kerapian komponen.
+Arah visual: **Label Rak**, yaitu label harga di rak supermarket. Harga dibaca lebih dulu, dan
+kuning label dipakai untuk harga, header, serta pilihan yang sedang aktif.
 
 ---
 
 ## 2. Prinsip Desain
 
-1. **Premium, bukan "admin template".** Banyak whitespace, hierarki jelas, tanpa border berlebihan.
+1. **Punya wajah sendiri.** Tanpa gradient, kartu berikon seragam, atau promo palsu. Yang menonjol hanya harga dan jurnal.
 2. **Mobile-first.** Layout disusun dari 375px ke atas, bukan hasil mengecilkan desktop.
 3. **Selalu light mode.** Tidak ada panel gelap, gradient, emoji, atau simbol dekoratif seperti `&`, `%`, `#`, `:` di dalam copy. Gunakan kata: "dan", "persen".
 4. **Minimal noise.** Tanpa badge dekoratif yang tidak informatif.
@@ -30,136 +30,103 @@ untuk kerapian komponen.
 
 ## 3. Tipografi
 
-- Font tunggal: **Plus Jakarta Sans**, dimuat via `next/font/google` (`display: swap`, `subsets: ["latin"]`).
-- Weight yang dipakai: `400`, `500`, `600`, `700`, `800`. Tidak ada font lain.
-- Diekspos sebagai CSS variable `--font-sans` dan dipasang di `<html>`.
-- Semua angka uang memakai `font-variant-numeric: tabular-nums` agar kolom ledger rata.
-- Label nominal selalu menyertakan mata uang (`Rp`, `A-Poin`), bukan angka telanjang.
-
-| Token | Size / Line-height | Weight | Pemakaian |
-|---|---|---|---|
-| `display` | 32 / 40 | 800 | Angka saldo utama |
-| `h1` | 24 / 32 | 700 | Judul halaman |
-| `h2` | 18 / 26 | 600 | Judul section / card |
-| `body` | 14 / 22 | 400–500 | Teks umum |
-| `label` | 13 / 18 | 500 | Label form, tabel header |
-| `caption` | 12 / 16 | 500 | Metadata, timestamp |
-| `mono` | 13 / 20 | 500 | ID transaksi, kode error (pakai `ui-monospace`) |
+- Font tunggal: **Archivo** lewat `next/font/google` (`display: swap`, subset `latin`, axis `wdth`),
+  diekspos sebagai `--font-archivo`. ID transaksi memakai `ui-monospace`.
+- Harga rak memakai lebar 75% dan weight 800, dengan "Rp" dan tiga digit terakhir lebih kecil.
+- Teks terkecil 13px (`text-xs`); teks bantu 15px (`text-sm`); isi dan input 16px.
+- Semua angka uang memakai `tabular-nums` dan selalu menyebut satuannya (`Rp` atau `poin`).
 
 ---
 
 ## 4. Warna & Token
 
+Semua nilai ada di `@theme` pada `src/app/globals.css`. Komponen hanya memakai token.
+
 | Token | Nilai | Pemakaian |
 |---|---|---|
-| `brand-500` | `#E31E24` | Aksen utama kiosk (tombol, harga, active tab) |
-| `brand-600` | `#C8181E` | Hover / pressed |
-| `brand-50` | `#FEF2F2` | Background lembut, highlight |
-| `surface` | `#FFFFFF` | Card kiosk |
-| `surface-muted` | `#F7F7F8` | Background halaman |
-| `border` | `#E7E7EA` | Garis tipis, pemisah |
-| `ink-900` | `#0A0A0B` | Teks utama |
-| `ink-500` | `#71717A` | Teks sekunder |
-| `credit` | `#10B981` | Mutasi kredit (emas) |
-| `debit` | `#F43F5E` | Mutasi debit (merah) |
-| `warning` | `#F59E0B` | Peringatan kuota / validasi lunak |
+| `label` / `label-hover` | `#FFCF1A` / `#F5C000` | Header, harga rak, pilihan aktif |
+| `ink-900` / `ink-700` | `#1B1A17` / `#3B392F` | Teks utama, tombol utama dan hover |
+| `ink-500` | `#5D5A50` | Teks sekunder |
+| `surface` / `surface-muted` | `#FFFFFF` / `#F5F4EF` | Latar |
+| `border` | `#DEDBD0` | Garis pemisah |
+| `control` | `#8A8678` | Tepi input dan tombol (kontras 3:1) |
+| `idr` / `poin` | `#00696B` / `#B53A12` | Satu warna per mata uang di semua layar |
+| `ok` / `danger` | `#1D6B3A` / `#B3141A` | Status, selalu disertai ikon atau kata |
+| `focus` | `#1557FF` | Garis fokus keyboard 3px |
 
 Aturan:
-- Semua halaman terang, termasuk `/ledger` dan `/proof`. Tidak ada theme toggle.
-- Warna `credit`/`debit` hanya untuk angka & indikator mutasi, tidak untuk tombol.
-- Kontras teks minimum WCAG AA (4.5:1).
+- Semua halaman terang. Tidak ada theme toggle.
+- Warna mengikuti mata uang, bukan debit/kredit. Debit dan kredit dibedakan oleh sisi dan kata.
+- Kontras teks minimum WCAG AA (4.5:1). Warna tidak pernah menjadi satu-satunya penanda.
 
 ---
 
-## 5. Bentuk, Elevasi, Glassmorphism
+## 5. Bentuk
 
-- Radius: `rounded-2xl` untuk card & panel, `rounded-xl` untuk input/tombol, `rounded-full` untuk chip.
-- Shadow: `shadow-sm` / `shadow-xs` saja. Hindari shadow besar dan gelap.
-- Border: `1px` dengan opacity rendah (`ring-1 ring-black/5`).
-- Glass: `bg-white/70 backdrop-blur-xl`,
-  hanya untuk elemen sticky (header, bottom tab bar), bukan semua card.
-- Ikon: `lucide-react`, ukuran `16 / 18 / 20`, `stroke-width 1.75`.
+- Radius 4px untuk kontrol dan 8px untuk panel. Tanpa shadow dan tanpa glass.
+- Kartu hanya untuk label produk, panel keranjang, dan panel jurnal. Daftar lain memakai garis pemisah.
+- Ikon `lucide-react` hanya bila membantu mengenali aksi.
+- Target sentuh minimal 44px.
 
 ---
 
 ## 6. Responsif
 
-| Breakpoint | Layout |
+| Lebar | Layout |
 |---|---|
-| `< 640px` | 1 kolom, stack penuh, **bottom tab bar** fixed (`Belanja` / `Akun`), header ringkas |
-| `640–1023px` | 1 kolom, konten `max-w-xl` di tengah, bottom tab bar tetap |
-| `≥ 1024px` (`lg`) | 1 kolom kiosk `max-w-2xl` di tengah; audit adalah halaman `/ledger` terpisah |
-| `≥ 1536px` | Konten tidak melebar lebih dari `max-w-[1600px]` |
+| `< 1024px` | Navigasi bawah (`Belanja` / `Riwayat` / `Akun`), bar keranjang, checkout dalam bottom sheet, jurnal terbuka di dalam daftar |
+| `≥ 1024px` | Navigasi di header, keranjang menetap di kanan rak, jurnal di panel samping |
 
 Larangan:
-- Jangan pernah menampilkan dua kolom yang di-squash di mobile.
-- Jangan memakai horizontal scroll pada tabel; di mobile tabel berubah menjadi **list kartu**.
-- Bottom tab bar wajib memberi `padding-bottom: env(safe-area-inset-bottom)`.
+- Jangan menampilkan dua kolom yang di-squash di mobile.
+- Jangan ada horizontal scroll pada halaman.
+- Navigasi bawah wajib memberi `padding-bottom: env(safe-area-inset-bottom)`.
 
 ---
 
-## 7. Motion & Micro-Interaction
+## 7. Motion & Kursor
 
-Gunakan **Framer Motion** untuk transisi masuk/keluar, **Tailwind transition** untuk hover/focus.
+Hanya CSS, tanpa library animasi.
 
 | Interaksi | Perilaku |
 |---|---|
-| Mount panel/card | `opacity 0→1`, `y 8→0`, durasi `200ms`, `easeOut` |
-| Tab switch (mobile) | Cross-fade `150ms`, tanpa slide besar |
-| Checkout sukses | Toast sukses + saldo ter-refresh + baris ledger baru **flash** |
-| Flash baris kredit | Background `credit/20` → transparan, `1200ms` |
-| Flash baris debit | Background `debit/20` → transparan, `1200ms` |
-| Tombol submit | Spinner inline, tombol `disabled`, lebar tidak berubah |
-| Skeleton | Shimmer halus, tanpa layout shift |
+| Jurnal muncul | Bar sisi keluar lalu sisi masuk, `550ms` |
+| Sheet dibuka | Naik dan muncul, `220ms` |
+| Hover / tekan | Perubahan warna `150ms`; label produk sedikit mengecil saat ditekan |
+| Skeleton | Pulse, tanpa layout shift |
 
-Wajib menghormati `prefers-reduced-motion`: matikan flash & transform, sisakan perubahan warna instan.
+`prefers-reduced-motion` mematikan semua gerakan di atas.
+
+Kursor: `pointer` pada yang bisa diklik, `text` pada input, `not-allowed` pada yang nonaktif,
+`progress` selama proses berjalan (`aria-busy`).
 
 ---
 
 ## 8. Struktur Halaman
 
-Dua area terpisah:
+Semua halaman selain `/login` berbagi satu kerangka: header kuning dengan saldo dan A-Poin,
+navigasi Belanja / Riwayat / Akun, dan satu `WalletProvider`.
 
-- **Aplikasi belanja** di `/` — panel `belanja` dan `akun`, state di URL (`?panel=`).
-- **Audit trail** di `/ledger` — halaman teknis terpisah, **tidak** muncul di bottom nav.
+### 8.1 Belanja `/`
 
-Alur belanja mengikuti aplikasi retail Alfagift: **cari produk → tambah ke keranjang →
-checkout multi-tender**. Audit hanya dibuka lewat tautan eksplisit ("Audit trail" di panel
-Akun atau "Lihat di ledger" setelah checkout), supaya pengguna non-teknis tidak tersesat.
+1. **Pencarian dan kategori**, menempel di atas saat digulir.
+2. **Rak**: grid label harga dari katalog statis. Seluruh label adalah tombol tambah.
+3. **Tukar A-Poin**: voucher aktif; tidak ditampilkan bila kosong.
+4. **Keranjang dan checkout**: isi keranjang bertahan saat berpindah halaman, tetapi hilang saat reload.
+5. **Struk**: jurnal asli dari `GET /ledger/transactions/{id}` dan status poin.
 
-### 8.1 Panel Belanja (terang, aksen merah)
+### 8.2 Akun `/akun`
 
-1. **Header** — brand zLedger, lokasi, avatar akun, dan kolom pencarian produk.
-2. **Kartu Dompet** — saldo `IDR` dan `A-Poin` dari `GET /ledger/accounts?ownerId=`.
-   Skeleton saat loading; angka `tabular-nums`; tombol "Lihat mutasi" → `/ledger`.
-3. **Promo** — banner horizontal (statis, konten demo).
-4. **Katalog** — chip kategori + grid produk (katalog statis, harga IDR).
-   Tombol `+` menambah ke keranjang.
-5. **Keranjang** — bar mengambang berisi jumlah item dan total.
-6. **Checkout** — bottom sheet: daftar item, input A-Poin, IDR otomatis, ringkasan,
-   lalu `POST /ledger/checkout`.
-7. **Tukar poin** — daftar voucher aktif. Uji idempotency ada di `/proof`, bukan di kiosk.
+Profil dari `GET /auth/me`, tautan ke riwayat dan pusat bukti, serta tombol keluar.
+Alamat lama `/?panel=akun` dialihkan ke sini.
 
-### 8.2 Panel Akun (terang)
+### 8.3 Riwayat `/ledger`
 
-1. Profil dari `GET /auth/me` (nama, email, role).
-2. Ringkasan saldo IDR dan A-Poin.
-3. Info konfigurasi: owner ID, merchant ID, URL backend.
-4. Tautan **Audit trail** → `/ledger` (ditandai sebagai tampilan teknis).
-5. Tombol keluar (hapus sesi → `/login`).
-
-### 8.3 Halaman `/ledger` (terpisah, light)
-
-1. **Header** — tombol kembali ke `/`, judul "Immutable Ledger", indikator live, refresh.
-2. **Stat ringkas** — jumlah mutasi, total debit IDR, total kredit IDR, plus total A-Poin di footer.
-3. **Daftar Mutasi**
-   - Sumber: `GET /ledger/accounts/{accountId}/mutations` untuk akun pelanggan **dan**
-     akun merchant, difilter ke transaksi yang sama agar terlihat pasangan debit/kredit.
-   - Kolom: waktu, deskripsi, tipe (`DEBIT`/`CREDIT`), nominal.
-   - Angka `tabular-nums`, debit merah, kredit emerald.
-   - Baris baru dari checkout terakhir diberi flash 1.4 detik.
-   - Mobile: list kartu, bukan tabel ter-squash.
-4. **Error/empty state** tetap terbaca di light mode.
+1. Daftar dari `GET /ledger/transactions`, terbaru di atas. "Muat lebih banyak" sampai 100 transaksi.
+2. Jurnal dua sisi: **Keluar (debit)** dan **Masuk (kredit)**, dikelompokkan per mata uang,
+   dengan selisih yang dihitung dari entri.
+3. `?tx={id}` membuka transaksi tertentu, termasuk yang belum ada di daftar.
+4. Nominal `REFUND` tidak ditulis di daftar karena ringkasan backend tidak menyebut mata uangnya.
 
 ### 8.4 Halaman `/proof` (terpisah, light)
 
@@ -168,7 +135,7 @@ Halaman bukti teknis dengan empat tab:
 1. **Idempotency** — lima request identik dengan satu key, ditambah satu replay
    setelah burst. Menampilkan status tiap request, jumlah transaksi unik, delta saldo,
    dan isi cache Redis lewat `GET /admin/idempotency`.
-2. **Concurrency** — dua puluh pemilik menebas voucher berkuota lima secara bersamaan.
+2. **Concurrency** — dua puluh pemilik menukar voucher berkuota lima secara bersamaan.
    Menampilkan jumlah berhasil, ditolak, dan sisa kuota.
 3. **Integrity** — `POST /reconciliation/runs`, menampilkan `BALANCED`,
    jumlah akun, temuan saldo, jurnal tidak seimbang, dan total selisih.
@@ -200,6 +167,7 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 | `GET` | `/ledger/accounts/{accountId}/mutations` | tidak | Mutasi per akun (paginated) |
 | `POST` | `/ledger/checkout` | **header + body** | Checkout multi-tender |
 | `GET` | `/ledger/transactions` | tidak | Daftar transaksi jurnal (paginated) |
+| `GET` | `/ledger/transactions/{id}` | tidak | Jurnal lengkap, kedua sisi |
 | `GET` | `/vouchers` | tidak | Daftar voucher (`activeOnly`, `status`) |
 | `POST` | `/vouchers/{voucherId}/redeem` | **header** | Redeem voucher atomik (kuota + poin) |
 
@@ -244,6 +212,7 @@ Catatan kontrak yang **wajib** diikuti:
 
 ### 9.3 Kontrak Data
 
+- Waktu dari backend adalah **UTC tanpa offset**. Uraikan lewat `src/lib/format.ts`, jangan `new Date()` langsung.
 - Nama field mengikuti response backend apa adanya. **Jangan menebak.**
 - Tipe didefinisikan di `src/types/api.ts`, diverifikasi lewat Swagger dan tab Network.
 - Bila field opsional tidak ada, UI harus tetap aman (opsional chaining + fallback `—`).
@@ -280,10 +249,10 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 
 ### 10.2 Multi-Tender Checkout
 - Keranjang berisi produk statis; total dihitung dari harga × qty.
-- Input A-Poin dibatasi `min(total, saldo poin)`; IDR dihitung otomatis `total - poin`.
+- Pilihan A-Poin: Tidak, Separuh, Semua, atau Atur. Batasnya `min(total, saldo poin)`; IDR dihitung otomatis `total - poin`.
 - Payload: `ownerId`, `merchantId`, `totalAmount`, `currency`, `tenders[]`, `idempotencyKey`.
 - `currency` = mata uang tender terbesar; header `X-Idempotency-Key` = `idempotencyKey` body.
-- Setelah sukses: toast sukses, kosongkan keranjang, refresh saldo, refresh audit, flash baris baru.
+- Setelah sukses: struk dengan jurnal, keranjang kosong, saldo di-refresh.
 - Setelah gagal: sheet tetap terbuka, pesan error inline, key baru dibuat untuk percobaan berikutnya.
 
 > Catatan backend: setiap mata uang di `tenders[]` didebit dari akunnya masing-masing dan
@@ -291,7 +260,8 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 
 ### 10.2b A-Poin dari Belanja
 - Sheet checkout menampilkan perkiraan `floor(IDR / 1000)` poin.
-- `pointsEarned` dikreditkan asinkron: tampilkan "segera masuk", lalu refetch saldo setelah 3 dan 8 detik.
+- `pointsEarned` dikreditkan asinkron: struk menampilkan "sedang dikirim",
+  mengecek saldo pada 1,5, 4, 9, dan 20 detik, lalu menulis "sudah masuk" atau "belum masuk" apa adanya.
 
 ### 10.3 Stress Test "Simulate Bad Network (Fire 5x)"
 - Satu key dibuat sekali; 5 request `POST /ledger/checkout` identik dikirim via `Promise.allSettled`.
@@ -299,15 +269,12 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - Verifikasi akhir: saldo hanya berubah **sekali** dan audit tidak menampilkan duplikat.
 - Jangan menulis klaim "response di-cache" kecuali backend memang mengirim penanda replay.
 
-### 10.4 Ledger Audit
-- Light theme, angka mono/tabular.
-- Sumber: mutasi akun pelanggan + akun merchant, difilter ke transaksi yang sama. Akun merchant
-  hanya terbaca oleh `ADMIN`; user lain melihat sisi dompetnya sendiri.
-- Auto-refresh: refetch setelah aksi sukses + tombol refresh manual.
-- Baris baru di-flash sesuai tipe (kredit emerald, debit merah).
+### 10.4 Riwayat
+- Lihat §8.3. Daftar dimuat ulang setiap kali dompet di-refresh.
 
 ### 10.5 Redeem
-- Tombol dengan konfirmasi ringan (dialog), loading state, dan hasil sukses/gagal yang jelas.
+- Tombol "Tukar" dengan status proses dan toast hasil. Satu akun hanya bisa menukar satu kali per voucher.
+- Bila tidak bisa ditukar, tombol menyebut alasannya: kurang berapa poin, habis, atau sudah ditukar.
 - Alur utama: `GET /vouchers?activeOnly=true` → pilih voucher → `POST /vouchers/{voucherId}/redeem`
   dengan body `{ ownerId }` dan header `X-Idempotency-Key`.
 - Tampilkan `remainingQuota` setelah redeem agar efek kuota terlihat.
@@ -319,7 +286,7 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - `npm run build` dan `npm run lint` bersih (tanpa `any` yang tidak perlu, tanpa warning hydration).
 - Tidak ada emoji di UI, tidak ada `alert()`, tidak ada `console.log` di kode produksi.
 - Semua angka uang terformat (`Intl.NumberFormat("id-ID")`).
-- Semua tombol punya state `disabled` + spinner saat proses.
+- Semua tombol punya state `disabled`, dan `aria-busy` dengan teks proses.
 - Fokus keyboard terlihat; semua kontrol punya label/`aria-label`.
 - Layout diuji pada 375px, 768px, 1024px, 1440px tanpa horizontal scroll.
 - `prefers-reduced-motion` dihormati.

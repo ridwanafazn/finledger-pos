@@ -23,9 +23,13 @@ Aturan tetap:
 | 3 | Kiosk — Wallet & Checkout | Katalog, keranjang, saldo, checkout multi-tender | Selesai |
 | 4 | Idempotency Stress Test | Fire 5x dengan satu key | Selesai (di `/proof`) |
 | 5 | Ledger Audit | Tabel light, flash, refresh | Selesai |
-| 6 | Redeem, Polish & QA | Redeem, state, responsif, README | Sebagian (redeem selesai di kiosk; audit state dan aksesibilitas belum) |
+| 6 | Redeem, Polish & QA | Redeem, state, responsif, README | Selesai, kecuali uji offline |
+| 7 | Rombak "Label Rak" | Sistem desain, checkout, jurnal dua sisi, aksesibilitas, performa | Selesai (2026-12-27) |
 
-**Total: 6 fase inti.** Auth JWT sudah termasuk di Fase 1 karena seluruh endpoint ledger dilindungi `bearerAuth`.
+> Fase 1–6 mencatat pekerjaan awal. Berkas dan gaya yang disebut di sana sebagian sudah diganti
+> oleh Fase 7; keadaan sekarang ada di `01_FE_SPEC.md`.
+
+**Total: 7 fase.** Auth JWT sudah termasuk di Fase 1 karena seluruh endpoint ledger dilindungi `bearerAuth`.
 
 ---
 
@@ -135,16 +139,39 @@ Aturan tetap:
 
 - [x] `GET /vouchers?activeOnly=true` → daftar voucher dengan `remainingQuota`.
 - [x] `POST /vouchers/{voucherId}/redeem` (body `{ ownerId }` + header key).
-- [ ] Dialog konfirmasi sebelum menukar.
 - [x] Hasil redeem jelas (sukses/gagal), saldo & audit ikut refresh.
-- [ ] Audit semua state: skeleton, empty, error, retry, offline.
-- [ ] Responsif final + cek `prefers-reduced-motion` + fokus keyboard + kontras.
-- [ ] Hapus `console.log`, pastikan tidak ada emoji/`alert()`.
-- [ ] Update `README.md` (cara run, env, fase) dan pastikan tidak menyebut endpoint fiktif.
-- [ ] `npm run lint` & `npm run build` bersih.
+- [x] Audit state: skeleton, empty, dan error.
+- [ ] Uji perilaku offline.
+- [x] Responsif final + cek `prefers-reduced-motion` + fokus keyboard + kontras.
+- [x] Hapus `console.log`, pastikan tidak ada emoji/`alert()`.
+- [x] Update `README.md` (cara run, env, fase) dan pastikan tidak menyebut endpoint fiktif.
+- [x] `npm run lint` & `npm run build` bersih.
 
 **Deliverable:** komponen redeem, `README.md` final.
 **DoD:** seluruh fitur di `01_FE_SPEC.md` bisa didemokan tanpa error konsol; build produksi sukses.
+
+---
+
+## Fase 7 — Rombak "Label Rak"
+
+- [x] Token, font, kursor, dan fokus di satu tempat; Framer Motion dilepas.
+- [x] Promo, lokasi, ikon produk, dan label "Live" yang tidak punya dasar data dihapus.
+- [x] Checkout, struk dengan jurnal asli, dan status poin yang jujur.
+- [x] Riwayat transaksi dengan jurnal dua sisi per mata uang.
+- [x] Waktu dari backend dibaca sebagai UTC.
+- [ ] Test otomatis frontend dan CI.
+
+Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
+
+| Ukuran | Kiosk sebelum | Kiosk sesudah | Login sebelum | Login sesudah |
+|---|---|---|---|---|
+| LCP | 2,42 s | 0,74 s | 1,1 s | 0,71 s |
+| CLS | 0,025 | 0,002 | 0 | 0 |
+| TBT | 118 ms | 0 ms | 49 ms | 29 ms |
+| JavaScript | 251 KB | 208 KB | 183 KB | 205 KB |
+| Font | 27 KB | 88 KB | 27 KB | 88 KB |
+
+axe-core (WCAG 2.2 AA): tidak ada temuan di semua halaman pada 390px dan 1440px.
 
 ---
 
