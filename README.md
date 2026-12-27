@@ -122,6 +122,7 @@ Only these endpoints are used. Anything else is out of scope.
 | `POST` | `/auth/logout` | no |
 | `GET` | `/settlements`, `/settlements/{id}`, `/settlements/preview` | no |
 | `POST` | `/settlements`, `/settlements/{id}/pay`, `/settlements/{id}/cancel` | yes |
+| `POST` | `/auth/change-password` | no |
 | `GET` | `/auth/me` | no |
 | `GET` | `/ledger/accounts` | no |
 | `POST` | `/ledger/accounts` | header |

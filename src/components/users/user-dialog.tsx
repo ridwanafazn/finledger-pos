@@ -1,14 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Notice } from "@/components/ui/notice";
 import { useUsername } from "@/hooks/use-session";
 import { toApiProblem } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { fetchUser, roleNames, setUserEnabled } from "@/lib/users";
+import {
+  fetchUser,
+  resetPassword,
+  roleNames,
+  setUserEnabled,
+} from "@/lib/users";
 import type { UserResponse } from "@/types/api";
+import { TemporaryPassword } from "./temporary-password";
+
+type Action = "disable" | "reset";
+
+const ACTIONS = {
+  disable: {
+    question: (name: string) =>
+      `Nonaktifkan ${name}? Akun ini langsung keluar dari semua perangkat dan tidak bisa masuk. Saldo dan riwayatnya tetap ada.`,
+    confirm: "Ya, nonaktifkan",
+    busy: "Menonaktifkan",
+  },
+  reset: {
+    question: (name: string) =>
+      `Reset password ${name}? Password lamanya tidak berlaku lagi dan akun ini langsung keluar dari semua perangkat.`,
+    confirm: "Ya, reset",
+    busy: "Membuat password",
+  },
+};
 
 export function UserDialog({
   user,
@@ -20,9 +43,38 @@ export function UserDialog({
   onClose: () => void;
 }) {
   const self = useUsername() === user.username;
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<Action | null>(null);
+  const [temporary, setTemporary] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (temporary) document.getElementById("temporary-heading")?.focus();
+  }, [temporary]);
+
+  function ask(action: Action) {
+    setError(null);
+    setAsking(action);
+  }
+
+  async function handleReset() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setTemporary(await resetPassword(user.id));
+    } catch (caught) {
+      const { status, detail, title } = toApiProblem(caught);
+      setError(
+        status >= 400 && status < 500
+          ? `Password tidak berubah. ${detail ?? title}`
+          : "Belum ada jawaban dari backend, jadi password lama mungkin sudah tidak berlaku. Reset sekali lagi untuk mendapat password sementara.",
+      );
+    } finally {
+      setAsking(null);
+      setBusy(false);
+    }
+  }
 
   async function handleStatus(enabled: boolean) {
     if (busy) return;
@@ -30,14 +82,15 @@ export function UserDialog({
     setError(null);
     try {
       onChange(await setUserEnabled(user.id, enabled));
-      setAsking(false);
+      setAsking(null);
+      setTemporary(null);
     } catch (caught) {
       const problem = toApiProblem(caught);
       // The answer may be lost while the work is done: ask what really happened.
       const current = await fetchUser(user.id).catch(() => null);
       if (current) onChange(current);
-      if (current?.enabled === enabled) setAsking(false);
-      else setError(problem.detail ?? problem.title);
+      if (current?.enabled === enabled) setAsking(null);
+      else setError(`Status tidak berubah. ${problem.detail ?? problem.title}`);
     } finally {
       setBusy(false);
     }
@@ -76,13 +129,21 @@ export function UserDialog({
           </dl>
           {self ? (
             <p className="mt-4">
-              Ini akun Anda sendiri, jadi tidak bisa dinonaktifkan.
+              Ini akun Anda sendiri, jadi tidak bisa dinonaktifkan. Password
+              diganti lewat halaman Akun.
             </p>
           ) : null}
           {error ? (
             <Notice tone="danger" className="mt-4">
-              Status tidak berubah. {error}
+              {error}
             </Notice>
+          ) : null}
+          {temporary ? (
+            <TemporaryPassword
+              key={temporary}
+              username={user.username}
+              password={temporary}
+            />
           ) : null}
         </div>
 
@@ -91,9 +152,7 @@ export function UserDialog({
             {asking && user.enabled ? (
               <>
                 <p id="confirm" className="mb-3 font-semibold">
-                  Nonaktifkan {user.username}? Akun ini langsung keluar dari
-                  semua perangkat dan tidak bisa masuk. Saldo dan riwayatnya
-                  tetap ada.
+                  {ACTIONS[asking].question(user.username)}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <Button
@@ -103,7 +162,7 @@ export function UserDialog({
                     size="lg"
                     aria-describedby="confirm"
                     disabled={busy}
-                    onClick={() => setAsking(false)}
+                    onClick={() => setAsking(null)}
                   >
                     Kembali
                   </Button>
@@ -112,22 +171,35 @@ export function UserDialog({
                     size="lg"
                     aria-describedby="confirm"
                     aria-busy={busy}
-                    onClick={() => void handleStatus(false)}
+                    onClick={() =>
+                      void (asking === "reset"
+                        ? handleReset()
+                        : handleStatus(false))
+                    }
                   >
-                    {busy ? "Menonaktifkan" : "Ya, nonaktifkan"}
+                    {ACTIONS[asking][busy ? "busy" : "confirm"]}
                   </Button>
                 </div>
               </>
             ) : user.enabled ? (
-              <Button
-                key="disable"
-                variant="outline"
-                size="lg"
-                className="w-full"
-                onClick={() => setAsking(true)}
-              >
-                Nonaktifkan akun
-              </Button>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                  key="reset"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => ask("reset")}
+                >
+                  Reset password
+                </Button>
+                <Button
+                  key="disable"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => ask("disable")}
+                >
+                  Nonaktifkan akun
+                </Button>
+              </div>
             ) : (
               <Button
                 key="enable"

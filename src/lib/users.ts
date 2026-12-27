@@ -1,5 +1,9 @@
 import { api, withIdempotencyKey } from "@/lib/api";
-import type { UserCreateRequest, UserResponse } from "@/types/api";
+import type {
+  TemporaryPasswordResponse,
+  UserCreateRequest,
+  UserResponse,
+} from "@/types/api";
 
 export const ROLE_LABEL: Record<string, string> = {
   CUSTOMER: "Pelanggan",
@@ -17,10 +21,14 @@ export function validateUser(username: string, password: string) {
     errors.username =
       "Pakai 3 sampai 32 karakter: huruf, angka, titik, garis bawah, atau strip.";
   }
-  if (password.length < 8 || password.length > 72) {
-    errors.password = "Pakai 8 sampai 72 karakter.";
-  }
+  errors.password = validatePassword(password);
   return errors;
+}
+
+export function validatePassword(password: string) {
+  return password.length < 8 || password.length > 72
+    ? "Pakai 8 sampai 72 karakter."
+    : undefined;
 }
 
 export async function fetchUser(id: string): Promise<UserResponse> {
@@ -39,6 +47,16 @@ export async function createUser(
     skipErrorToast: true,
   });
   return data;
+}
+
+/** Every call makes a new temporary password and ends the user's sessions. */
+export async function resetPassword(id: string): Promise<string> {
+  const { data } = await api.post<TemporaryPasswordResponse>(
+    `/users/${id}/password-reset`,
+    undefined,
+    { skipErrorToast: true },
+  );
+  return data.temporaryPassword;
 }
 
 export async function setUserEnabled(

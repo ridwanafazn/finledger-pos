@@ -72,3 +72,28 @@ it("points at the username when it is taken", async () => {
   expect(await screen.findByText(/sudah dipakai atau sudah punya dompet/)).toBeVisible();
   expect(screen.getByLabelText("Username")).toHaveFocus();
 });
+
+it("shows a temporary password once after a confirmed reset", async () => {
+  openAsAdmin();
+  await click(/^sari/);
+  await click("Reset password");
+  expect(backend.count("/password-reset")).toBe(0);
+  await click("Ya, reset");
+  expect(await screen.findByText("sementara1")).toBeVisible();
+  await click("Tutup");
+  await click(/^sari/);
+  expect(screen.queryByText("sementara1")).toBeNull();
+});
+
+it("asks for another reset when the temporary password never arrives", async () => {
+  openAsAdmin();
+  await click(/^sari/);
+  backend.failNext("/password-reset", "lose-answer");
+  await click("Reset password");
+  await click("Ya, reset");
+  expect(await screen.findByText(/Reset sekali lagi/)).toBeVisible();
+  await click("Reset password");
+  await click("Ya, reset");
+  expect(await screen.findByText("sementara2")).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+});

@@ -38,3 +38,19 @@ it("explains a wrong password without trying to renew a session", async () => {
   expect(hasSession()).toBe(false);
   expect(backend.count("/auth/refresh")).toBe(0);
 });
+
+it("asks for a new password after a temporary one, then opens the kiosk", async () => {
+  backend.temporaryPassword = "sementara1";
+  await signIn("sementara1");
+  const next = await screen.findByLabelText("Password baru");
+  expect(next).toHaveFocus();
+  expect(hasSession()).toBe(false);
+  await userEvent.type(next, "sementara1{Enter}");
+  expect(screen.getByText(/harus berbeda/)).toBeVisible();
+  expect(backend.count("/auth/change-password")).toBe(0);
+  await userEvent.clear(next);
+  await userEvent.type(next, "barubaru1{Enter}");
+  await expect.poll(() => router.replace.mock.calls).toEqual([["/"]]);
+  expect(getUsername()).toBe("customer");
+  expect(JSON.stringify({ ...localStorage })).not.toContain("sementara1");
+});

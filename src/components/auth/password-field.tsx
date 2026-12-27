@@ -5,19 +5,21 @@ import { Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function PasswordField(
-  props: React.InputHTMLAttributes<HTMLInputElement>,
-) {
+export function PasswordField({
+  id = "password",
+  label = "Password",
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
   const [visible, setVisible] = useState(false);
   const Icon = visible ? EyeOff : Eye;
 
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor="password">Password</Label>
+      <Label htmlFor={id}>{label}</Label>
       <div className="relative">
         <Input
-          id="password"
-          name="password"
+          id={id}
+          name={id}
           type={visible ? "text" : "password"}
           required
           className="pr-13"
@@ -26,7 +28,7 @@ export function PasswordField(
         <button
           type="button"
           onClick={() => setVisible((value) => !value)}
-          aria-label="Tampilkan password"
+          aria-label={`Tampilkan ${label.toLowerCase()}`}
           aria-pressed={visible}
           className="absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-md transition-colors duration-150 hover:bg-surface-muted"
         >

@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
-import { ApiProblemError, signIn } from "@/lib/api";
+import { signIn, toApiProblem } from "@/lib/api";
 import { hasSession } from "@/lib/auth";
 import { DEMO_ACCOUNTS, SHOW_DEMO_ACCOUNTS } from "@/lib/demo-accounts";
+import { ChangePasswordForm } from "./change-password-form";
 import { PasswordField } from "./password-field";
 
 const ROLE_ICON = {
@@ -26,6 +27,11 @@ export function LoginForm() {
   /** Username being signed in, or null when idle. */
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Signed in with a temporary password: only good for making a new one. */
+  const [temporary, setTemporary] = useState<{
+    username: string;
+    password: string;
+  } | null>(null);
 
   useEffect(() => {
     if (hasSession()) {
@@ -46,15 +52,38 @@ export function LoginForm() {
       // Stay in the loading state until the kiosk takes over.
       router.replace("/");
     } catch (caught) {
-      setError(
-        caught instanceof ApiProblemError
-          ? caught.problem.status === 401
-            ? "Username atau password salah."
-            : (caught.problem.detail ?? caught.problem.title)
-          : "Tidak dapat masuk. Periksa koneksi ke backend.",
-      );
+      const { status, errorCode, detail, title } = toApiProblem(caught);
+      if (errorCode === "PASSWORD_CHANGE_REQUIRED") {
+        setTemporary({ username: user, password: pass });
+      } else {
+        setError(
+          status === 401 ? "Username atau password salah." : (detail ?? title),
+        );
+      }
       setPending(null);
     }
+  }
+
+  if (temporary) {
+    return (
+      <ChangePasswordForm
+        username={temporary.username}
+        temporaryPassword={temporary.password}
+        submitLabel="Simpan dan masuk"
+        onDone={() => router.replace("/")}
+      >
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">
+            Buat password baru
+          </h2>
+          <p className="mt-1">
+            Password dari admin untuk{" "}
+            <strong className="break-words">{temporary.username}</strong> hanya
+            sementara. Ganti dengan password Anda sendiri.
+          </p>
+        </div>
+      </ChangePasswordForm>
+    );
   }
 
   return (

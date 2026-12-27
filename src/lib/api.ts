@@ -248,6 +248,37 @@ export async function signIn(username: string, password: string) {
 }
 
 /**
+ * Replaces the password and this session; every other session ends. Runs in the
+ * renewal queue, so a request that fails meanwhile picks up the new session
+ * instead of signing out.
+ */
+export function changePassword(
+  username: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  return exclusive(async () => {
+    try {
+      const { data } = await api.post<AuthLoginResponse>(
+        "/auth/change-password",
+        { username, currentPassword, newPassword },
+        { skipErrorToast: true, skipAuthRedirect: true },
+      );
+      setSession(data);
+    } catch (caught) {
+      const { status } = toApiProblem(caught);
+      if (status >= 400 && status < 500) throw caught;
+      // The answer may be lost while the work is done: the new password tells.
+      try {
+        await signIn(username, newPassword);
+      } catch {
+        throw caught;
+      }
+    }
+  });
+}
+
+/**
  * Sends a request with an explicit idempotency key.
  * Used by the stress test so all five attempts share one key.
  */

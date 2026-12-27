@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ChevronRight,
+  KeyRound,
   Landmark,
   LogOut,
   ReceiptText,
@@ -12,12 +14,14 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfile } from "@/hooks/use-profile";
 import { useIsAdmin, useUsername } from "@/hooks/use-session";
 import { endSession } from "@/lib/api";
 import { clearCart } from "@/lib/cart";
 import { roleNames } from "@/lib/users";
+import { PasswordDialog } from "./password-dialog";
 
 const LINKS = [
   {
@@ -51,7 +55,7 @@ const ADMIN_LINKS = [
     href: "/pengguna",
     icon: UsersRound,
     title: "Pengguna",
-    detail: "Tambah akun, aktifkan, atau nonaktifkan",
+    detail: "Tambah akun, reset password, atau nonaktifkan",
   },
 ];
 
@@ -59,6 +63,8 @@ export function AccountPanel() {
   const router = useRouter();
   const username = useUsername();
   const { profile, loading } = useProfile();
+  const [changing, setChanging] = useState(false);
+  const [changed, setChanged] = useState(false);
   const links = useIsAdmin() ? [...LINKS, ...ADMIN_LINKS] : LINKS;
 
   function handleLogout() {
@@ -111,10 +117,37 @@ export function AccountPanel() {
         ))}
       </ul>
 
-      <Button variant="outline" className="mt-8" onClick={handleLogout}>
-        <LogOut aria-hidden="true" className="size-4.5" />
-        Keluar dari akun
-      </Button>
+      {changed ? (
+        <Notice tone="ok" className="mt-8">
+          Password sudah diganti. Perangkat lain harus masuk lagi.
+        </Notice>
+      ) : null}
+      <div className="mt-8 flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          onClick={() => {
+            setChanged(false);
+            setChanging(true);
+          }}
+        >
+          <KeyRound aria-hidden="true" className="size-4.5" />
+          Ganti password
+        </Button>
+        <Button variant="outline" onClick={handleLogout}>
+          <LogOut aria-hidden="true" className="size-4.5" />
+          Keluar dari akun
+        </Button>
+      </div>
+      {changing && username ? (
+        <PasswordDialog
+          username={username}
+          onClose={() => setChanging(false)}
+          onDone={() => {
+            setChanging(false);
+            setChanged(true);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

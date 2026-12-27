@@ -37,6 +37,9 @@ export class FakeBackend {
   journals: Journal[] = [];
   batches: SettlementResponse[] = [];
   usernames = ["customer"];
+  passwords = ["customer123", "rahasia123"];
+  /** Correct, but only good for making a new password. */
+  temporaryPassword = "";
   users: UserResponse[] = ["admin", "sari"].map((username) => ({
     id: `user-${username}`,
     username,
@@ -145,7 +148,13 @@ export class FakeBackend {
       });
     }
     if (url === "/auth/login") {
-      return ["customer123", "rahasia123"].includes(body.password)
+      if (this.temporaryPassword && body.password === this.temporaryPassword) {
+        return this.problem(config, {
+          status: 403,
+          errorCode: "PASSWORD_CHANGE_REQUIRED",
+        });
+      }
+      return this.passwords.includes(body.password)
         ? this.ok(config, {
             accessToken: this.accessToken,
             refreshToken: this.refreshToken,
@@ -153,6 +162,22 @@ export class FakeBackend {
             roles: ["CUSTOMER"],
           })
         : this.problem(config, { status: 401, errorCode: "UNAUTHORIZED" });
+    }
+    if (url === "/auth/change-password") {
+      if (![...this.passwords, this.temporaryPassword].includes(body.currentPassword)) {
+        return this.problem(config, { status: 401, errorCode: "UNAUTHORIZED" });
+      }
+      this.passwords = [body.newPassword];
+      this.temporaryPassword = "";
+      this.tokens += 1;
+      this.accessToken = `access-${this.tokens}`;
+      this.refreshToken = `refresh-${this.tokens}`;
+      return this.ok(config, {
+        accessToken: this.accessToken,
+        refreshToken: this.refreshToken,
+        username: body.username,
+        roles: ["CUSTOMER"],
+      });
     }
     if (url === "/auth/register") {
       if (this.usernames.includes(body.username)) {
@@ -162,6 +187,9 @@ export class FakeBackend {
       return this.ok(config, { username: body.username, roles: ["CUSTOMER"] });
     }
     if (url.startsWith("/settlements")) return this.settle(config, url, body);
+    if (url === "/auth/me") {
+      return this.ok(config, { username: "customer", roles: ["CUSTOMER"] });
+    }
     if (url === "/auth/logout") return this.ok(config, null);
     if (url === "/ledger/checkout") return this.checkout(config, body);
     if (url === "/ledger/accounts") {
@@ -230,10 +258,17 @@ export class FakeBackend {
     body: Partial<UserResponse>,
   ) {
     const [path, search] = url.split("?");
-    const [, , id] = path.split("/");
+    const [, , id, action] = path.split("/");
     if (id) {
       const user = this.users.find((item) => item.id === id);
       if (!user) return this.problem(config, { status: 404 });
+      if (action === "password-reset") {
+        this.temporaryPassword = `sementara${this.count("/password-reset")}`;
+        return this.ok(config, {
+          username: user.username,
+          temporaryPassword: this.temporaryPassword,
+        });
+      }
       if (config.method === "patch") user.enabled = body.enabled === true;
       return this.ok(config, user);
     }

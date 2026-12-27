@@ -125,7 +125,7 @@ export function NewUserDialog({
                 {...describe("password")}
               />
               <Hint id="password-hint" error={errors.password}>
-                Minimal 8 karakter. Berikan ke pemilik akun.
+                Minimal 8 karakter. Berikan ke pemilik akun; bisa diganti di halaman Akun.
               </Hint>
             </div>
             <div className="grid gap-1.5">

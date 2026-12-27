@@ -204,6 +204,12 @@ export interface UserResponse {
   updatedAt: string;
 }
 
+/** Shown once; the backend only keeps its hash. */
+export interface TemporaryPasswordResponse {
+  username: string;
+  temporaryPassword: string;
+}
+
 export interface VoucherResponse {
   id: string;
   code: string;

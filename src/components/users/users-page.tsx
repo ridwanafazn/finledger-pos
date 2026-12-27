@@ -21,7 +21,7 @@ export function UsersPage() {
   return (
     <AdminPage
       title="Pengguna"
-      intro="Tambah akun, atau nonaktifkan akun yang tidak boleh masuk lagi."
+      intro="Tambah akun, reset password yang lupa, atau nonaktifkan akun."
       className="max-w-4xl"
     >
       <Users />

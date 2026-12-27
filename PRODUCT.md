@@ -36,8 +36,8 @@ concurrency, idempotency and reconciliation checks against the live backend.
 - 1 A-Poin per Rp1.000 paid with IDR, credited asynchronously, revoked on refund.
 - Ten static demo products; the backend has no product endpoint. Photos are real and load by URL;
   credits are in README.md.
-- Admins refund whole purchases, pay stores, and add or disable accounts. Partial refunds do not exist.
-- No discounts, delivery, top-up or password reset exist.
+- Admins refund whole purchases, pay stores, and add, disable or reset the password of accounts. Partial refunds do not exist.
+- No discounts, delivery, top-up or password reset by email exist.
 
 ## Brand Commitments
 

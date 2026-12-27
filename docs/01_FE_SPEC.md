@@ -144,9 +144,14 @@ sengaja tidak ditawarkan.
 Khusus admin. Daftar akun dengan pencarian, filter peran, dan filter status; tambah akun; aktifkan atau nonaktifkan
 dengan konfirmasi. Akun sendiri tidak bisa dinonaktifkan.
 
+Reset password menampilkan password sementara satu kali, dengan tombol salin. Bila jawabannya hilang, layar meminta
+admin me-reset sekali lagi. Saat masuk dengan password sementara, `/login` langsung berganti ke form password baru;
+password sementaranya hanya disimpan di memori halaman.
+
 ### 8.2 Akun `/akun`
 
-Profil dari `GET /auth/me`, tautan ke riwayat dan pusat bukti, serta tombol keluar.
+Profil dari `GET /auth/me`, tautan ke riwayat dan pusat bukti, serta tombol keluar. Ganti password meminta password sekarang dan yang
+baru; perangkat ini tetap masuk, perangkat lain keluar. Bila jawabannya hilang, layar mencoba masuk dengan password baru.
 Alamat lama `/?panel=akun` dialihkan ke sini.
 
 ### 8.3 Riwayat `/ledger`
@@ -194,6 +199,7 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 | `POST` | `/auth/logout` | tidak | Cabut refresh token |
 | `GET` | `/settlements`, `/settlements/{id}`, `/settlements/preview` | tidak | Daftar, detail, dan hitungan batch toko (ADMIN) |
 | `POST` | `/settlements`, `/settlements/{id}/pay`, `/settlements/{id}/cancel` | ya | Buat, bayar, atau batalkan batch (ADMIN) |
+| `POST` | `/auth/change-password` | tidak | Ganti password, dapat sesi baru |
 | `GET` | `/auth/me` | tidak | Profil user aktif |
 | `GET` | `/ledger/accounts` | tidak | Daftar akun (paginated, `page`/`size`/`sort`) |
 | `POST` | `/ledger/accounts` | **header** | Buat akun |
@@ -209,6 +215,7 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 | `POST` | `/ledger/transactions/{id}/reverse` | ya | Kembalikan satu belanja (ADMIN) |
 | `GET` | `/users`, `/users/{id}` | tidak | Daftar dan detail akun (ADMIN) |
 | `POST`, `PATCH` | `/users`, `/users/{id}/status` | ya | Tambah akun, aktifkan, atau nonaktifkan (ADMIN) |
+| `POST` | `/users/{id}/password-reset` | tidak | Password sementara; tiap panggilan membuat yang baru (ADMIN) |
 | `GET` | `/admin/outbox`, `/admin/outbox/summary`, `/admin/idempotency` | tidak | Inspeksi di `/proof` |
 
 Catatan kontrak yang **wajib** diikuti:
