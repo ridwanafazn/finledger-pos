@@ -45,7 +45,7 @@ export function WalletCard({
             <p className="text-[13px] font-semibold">Dompet belum tersedia</p>
             <p className="mt-1 text-[12px] leading-relaxed text-ink-500">
               {error?.detail ??
-                "Akun demo belum dibuat. Masuk sebagai admin lalu muat ulang."}
+                "Dompet untuk akun ini belum dibuat. Admin dapat membuatnya lewat API."}
             </p>
             <Button
               variant="outline"

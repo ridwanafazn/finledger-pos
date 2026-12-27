@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { api, toApiProblem } from "@/lib/api";
-import { OWNER_ID } from "@/lib/config";
+import { getWalletOwnerId } from "@/lib/auth";
 import type { AccountResponse, ApiProblem, PageResponse } from "@/types/api";
 
 interface WalletContextValue {
@@ -28,7 +28,7 @@ async function fetchWallet(): Promise<AccountResponse[]> {
   const { data } = await api.get<PageResponse<AccountResponse>>(
     "/ledger/accounts",
     {
-      params: { ownerId: OWNER_ID, size: 10 },
+      params: { ownerId: getWalletOwnerId(), size: 10 },
       skipErrorToast: true,
     },
   );

@@ -1,8 +1,9 @@
 /**
- * Demo identity used by the kiosk. The backend has no user -> owner mapping,
- * so the wallet owner is configured explicitly.
+ * Demo wallet used when an ADMIN runs the kiosk. Everyone else always uses the
+ * wallet whose owner is their own username (see `getWalletOwnerId`), because the
+ * backend rejects access to other owners.
  */
-export const OWNER_ID = process.env.NEXT_PUBLIC_OWNER_ID ?? "demo-customer";
+export const DEMO_OWNER_ID = process.env.NEXT_PUBLIC_OWNER_ID ?? "demo-customer";
 export const MERCHANT_ID = process.env.NEXT_PUBLIC_MERCHANT_ID ?? "merch-001";
 
 export const APP_NAME = "zLedger";

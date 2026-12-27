@@ -18,7 +18,8 @@ Seeded by the backend (`app.security.users`):
 > Account creation (`POST /ledger/accounts`) requires **ADMIN**. Use `admin` for the
 > first run so the demo wallet can be provisioned.
 
-The kiosk wallet is bound to `NEXT_PUBLIC_OWNER_ID` (default `demo-customer`) and pays
+Each user spends from the wallet owned by their own username; the backend rejects any other
+owner. `ADMIN` sessions use `NEXT_PUBLIC_OWNER_ID` (default `demo-customer`). Payments go to
 merchant `NEXT_PUBLIC_MERCHANT_ID` (default `merch-001`).
 
 ## What It Demonstrates

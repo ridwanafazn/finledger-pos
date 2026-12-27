@@ -18,6 +18,7 @@ import {
   MUTATION_PAGE_SIZE,
   useMutations,
 } from "@/hooks/use-mutations";
+import { isAdminSession } from "@/lib/auth";
 import { formatMoney, formatTime, shortId } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Currency, MutationResponse } from "@/types/api";
@@ -297,7 +298,11 @@ export function AuditPanel({ onBack }: { onBack?: () => void }) {
         </div>
 
         <p className="text-center text-[11px] text-ink-500">
-          Setiap transaksi memiliki pasangan debit dan kredit. A-Poin debit{" "}
+          Setiap transaksi memiliki pasangan debit dan kredit.{" "}
+          {isAdminSession()
+            ? null
+            : "Di sini hanya tampil sisi dompet Anda; sisi merchant terlihat oleh admin. "}
+          A-Poin debit{" "}
           {formatMoney(totals.debitPoints, "A_POIN")} dan kredit{" "}
           {formatMoney(totals.creditPoints, "A_POIN")}.
         </p>

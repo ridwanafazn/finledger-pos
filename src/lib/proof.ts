@@ -1,7 +1,8 @@
 "use client";
 
 import { api, toApiProblem } from "@/lib/api";
-import { MERCHANT_ID, OWNER_ID } from "@/lib/config";
+import { getWalletOwnerId } from "@/lib/auth";
+import { MERCHANT_ID } from "@/lib/config";
 import { newIdempotencyKey } from "@/lib/idempotency";
 import type {
   AccountResponse,
@@ -60,7 +61,7 @@ async function fetchBalance(currency: Currency): Promise<number> {
   const { data } = await api.get<PageResponse<AccountResponse>>(
     "/ledger/accounts",
     {
-      params: { ownerId: OWNER_ID, currency, size: 1 },
+      params: { ownerId: getWalletOwnerId(), currency, size: 1 },
       skipErrorToast: true,
     },
   );
@@ -76,7 +77,7 @@ export async function runIdempotencyBurst(amount = 1_000): Promise<IdempotencyBu
   const before = await fetchBalance("IDR");
 
   const payload: CheckoutRequest = {
-    ownerId: OWNER_ID,
+    ownerId: getWalletOwnerId(),
     merchantId: MERCHANT_ID,
     totalAmount: amount,
     currency: "IDR",

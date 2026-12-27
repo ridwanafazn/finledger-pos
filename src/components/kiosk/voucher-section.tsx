@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useVouchers } from "@/hooks/use-vouchers";
 import { api } from "@/lib/api";
-import { OWNER_ID } from "@/lib/config";
+import { getWalletOwnerId } from "@/lib/auth";
 import { formatNumber } from "@/lib/format";
 import { newIdempotencyKey } from "@/lib/idempotency";
 import type { VoucherRedemptionResponse, VoucherResponse } from "@/types/api";
@@ -26,7 +26,7 @@ export function VoucherSection() {
       const key = newIdempotencyKey();
       const { data } = await api.post<VoucherRedemptionResponse>(
         `/vouchers/${voucher.id}/redeem`,
-        { ownerId: OWNER_ID },
+        { ownerId: getWalletOwnerId() },
         { headers: { "X-Idempotency-Key": key } },
       );
 

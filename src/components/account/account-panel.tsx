@@ -15,8 +15,8 @@ import { useWalletContext } from "@/components/providers/wallet-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfile } from "@/hooks/use-profile";
-import { clearSession } from "@/lib/auth";
-import { MERCHANT_ID, OWNER_ID } from "@/lib/config";
+import { clearSession, getWalletOwnerId } from "@/lib/auth";
+import { MERCHANT_ID } from "@/lib/config";
 import { formatMoney, formatNumber } from "@/lib/format";
 
 function initials(name: string | null): string {
@@ -119,7 +119,7 @@ export function AccountPanel({ onBack }: { onBack: () => void }) {
         </section>
 
         <section className="rounded-2xl border border-border bg-surface px-4 py-2 shadow-sm">
-          <InfoRow label="Owner ID" value={OWNER_ID} />
+          <InfoRow label="Owner ID" value={getWalletOwnerId()} />
           <div className="h-px bg-border" />
           <InfoRow label="Merchant ID" value={MERCHANT_ID} />
         </section>

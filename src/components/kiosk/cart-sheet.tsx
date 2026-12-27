@@ -13,8 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { api, ApiProblemError } from "@/lib/api";
+import { getWalletOwnerId } from "@/lib/auth";
 import { cartCount, cartTotal, type CartLine } from "@/lib/cart";
-import { MERCHANT_ID, OWNER_ID } from "@/lib/config";
+import { MERCHANT_ID } from "@/lib/config";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { newIdempotencyKey } from "@/lib/idempotency";
 import type { CheckoutRequest, CheckoutResponse } from "@/types/api";
@@ -75,7 +76,7 @@ export function CartSheet({
     const currency = idr >= points ? "IDR" : "A_POIN";
 
     const payload: CheckoutRequest = {
-      ownerId: OWNER_ID,
+      ownerId: getWalletOwnerId(),
       merchantId: MERCHANT_ID,
       totalAmount: total,
       currency,
