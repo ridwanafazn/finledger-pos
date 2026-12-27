@@ -108,14 +108,14 @@ export const PRODUCTS: Product[] = [
     },
   },
   {
-    id: "lifebuoy-100ml",
+    id: "lifebuoy-100g",
     name: "Lifebuoy Body Wash",
     category: "Perawatan",
     price: 18_500,
-    unit: "100 ml",
+    unit: "100 g",
     photo: {
       src: "https://images.openbeautyfacts.org/images/products/899/999/900/1247/front_en.3.400.jpg",
-      top: true,
+      packshot: true,
     },
   },
   {

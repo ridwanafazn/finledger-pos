@@ -189,7 +189,7 @@ Catatan kontrak yang **wajib** diikuti:
 
 ### 9.1 Idempotency
 
-- Setiap `POST`/`PATCH` **wajib** mengirim header `X-Idempotency-Key` berisi UUID v4.
+- Setiap `POST`/`PATCH` di luar `/auth/*` **wajib** mengirim header `X-Idempotency-Key` berisi UUID v4.
 - Generator: `crypto.randomUUID()`.
 - Key dibuat **sekali per aksi bisnis**, bukan per request. Pembayaran yang belum jelas hasilnya
   memakai key lama saat dikirim ulang (§10.2). Untuk stress test 5x, kelima request memakai key yang sama.
