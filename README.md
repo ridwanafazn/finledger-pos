@@ -119,7 +119,6 @@ Only these endpoints are used. Anything else is out of scope.
 | `GET` | `/ledger/accounts/{accountId}/balance` | no |
 | `GET` | `/ledger/accounts/{accountId}/mutations` | no |
 | `POST` | `/ledger/checkout` | header + body |
-| `POST` | `/ledger/redeem` | query + header |
 | `GET` | `/ledger/transactions` | no |
 | `GET` | `/vouchers` | no |
 | `POST` | `/vouchers/{voucherId}/redeem` | header |

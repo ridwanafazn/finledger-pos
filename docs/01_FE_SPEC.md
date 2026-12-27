@@ -199,7 +199,6 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 | `GET` | `/ledger/accounts/{accountId}/balance` | tidak | Saldo terkini (lightweight) |
 | `GET` | `/ledger/accounts/{accountId}/mutations` | tidak | Mutasi per akun (paginated) |
 | `POST` | `/ledger/checkout` | **header + body** | Checkout multi-tender |
-| `POST` | `/ledger/redeem` | **query + header** | Redeem voucher via ledger |
 | `GET` | `/ledger/transactions` | tidak | Daftar transaksi jurnal (paginated) |
 | `GET` | `/vouchers` | tidak | Daftar voucher (`activeOnly`, `status`) |
 | `POST` | `/vouchers/{voucherId}/redeem` | **header** | Redeem voucher atomik (kuota + poin) |
@@ -208,8 +207,6 @@ Catatan kontrak yang **wajib** diikuti:
 
 - `POST /ledger/checkout` membutuhkan `idempotencyKey` **di dalam body** (required) **dan**
   header `X-Idempotency-Key`. Kirim UUID yang sama di keduanya.
-- `POST /ledger/redeem` memakai **query param**: `ownerId`, `voucherId`, `points`,
-  `idempotencyKey` (opsional). Tetap kirim header `X-Idempotency-Key` dengan nilai sama.
 - `POST /vouchers/{voucherId}/redeem` memakai body `{ ownerId }` + header `X-Idempotency-Key`.
 - Pagination: `page` (0-based), `size` (maks 100), `sort` (`field,direction`).
   Response: `{ content, page, sort, filters }`.
@@ -261,7 +258,7 @@ Tipe inti yang sudah terverifikasi:
 | `TransactionSummaryResponse` | `id, idempotencyKey, referenceType, description, createdAt, entryCount, totalAmount` |
 | `CheckoutRequest` | `ownerId, merchantId, totalAmount, tenders[], idempotencyKey, currency` |
 | `TenderDetail` | `currency, amount, description` |
-| `CheckoutResponse` | `transactionId, ownerId, merchantId, currency, totalAmount, balanceRemaining, processedAt, status` |
+| `CheckoutResponse` | `transactionId, ownerId, merchantId, currency, totalAmount, balanceRemaining, pointsEarned, processedAt, status` |
 | `VoucherResponse` | `id, code, name, description, pointsCost, totalQuota, remainingQuota, startsAt, endsAt, status, version` |
 | `VoucherRedemptionResponse` | `voucherId, voucherCode, ownerId, transactionId, pointsSpent, remainingQuota, redeemedAt, status` |
 | `AuthLoginResponse` | `accessToken, tokenType, expiresInSeconds, refreshToken, username, roles[]` |
@@ -292,6 +289,10 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 > Catatan backend: setiap mata uang di `tenders[]` didebit dari akunnya masing-masing dan
 > dikreditkan ke akun merchant dengan mata uang yang sama, dalam satu transaksi.
 
+### 10.2b A-Poin dari Belanja
+- Sheet checkout menampilkan perkiraan `floor(IDR / 1000)` poin.
+- `pointsEarned` dikreditkan asinkron: tampilkan "segera masuk", lalu refetch saldo setelah 3 dan 8 detik.
+
 ### 10.3 Stress Test "Simulate Bad Network (Fire 5x)"
 - Satu key dibuat sekali; 5 request `POST /ledger/checkout` identik dikirim via `Promise.allSettled`.
 - Panel hasil menampilkan per request: index, status, durasi, dan `errorCode` bila gagal.
@@ -309,7 +310,6 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - Tombol dengan konfirmasi ringan (dialog), loading state, dan hasil sukses/gagal yang jelas.
 - Alur utama: `GET /vouchers?activeOnly=true` → pilih voucher → `POST /vouchers/{voucherId}/redeem`
   dengan body `{ ownerId }` dan header `X-Idempotency-Key`.
-- Alternatif ledger: `POST /ledger/redeem?ownerId=&voucherId=&points=&idempotencyKey=`.
 - Tampilkan `remainingQuota` setelah redeem agar efek kuota terlihat.
 
 ---

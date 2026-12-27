@@ -128,6 +128,8 @@ export interface CheckoutResponse {
   currency: Currency;
   totalAmount: number;
   balanceRemaining: number;
+  /** Credited a few seconds later, once the reward event is processed. */
+  pointsEarned?: number;
   processedAt: string;
   status: string;
 }

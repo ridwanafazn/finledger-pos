@@ -20,6 +20,9 @@ import { formatMoney, formatNumber } from "@/lib/format";
 import { newIdempotencyKey } from "@/lib/idempotency";
 import type { CheckoutRequest, CheckoutResponse } from "@/types/api";
 
+/** Mirrors the backend rule: 1 point per Rp1.000 paid with IDR. */
+const IDR_PER_POINT = 1_000;
+
 function parseAmount(value: string): number {
   const digits = value.replace(/[^\d]/g, "");
   return digits ? Number(digits) : 0;
@@ -55,9 +58,11 @@ export function CartSheet({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const maxPoints = Math.min(total, pointsBalance);
+  // The points balance can be negative after a refund.
+  const maxPoints = Math.max(0, Math.min(total, pointsBalance));
   const points = clamp(parseAmount(pointsInput), 0, maxPoints);
   const idr = total - points;
+  const pointsEarned = Math.floor(idr / IDR_PER_POINT);
   const insufficientIdr = idr > idrBalance;
   const canPay = total > 0 && !insufficientIdr && !submitting;
 
@@ -240,6 +245,12 @@ export function CartSheet({
                 <span className="text-ink-500">IDR dipotong</span>
                 <span className="font-semibold tabular-nums">
                   {formatMoney(idr, "IDR")}
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-[12px]">
+                <span className="text-ink-500">A-Poin yang didapat</span>
+                <span className="font-semibold tabular-nums">
+                  {formatNumber(pointsEarned)} poin
                 </span>
               </div>
             </div>

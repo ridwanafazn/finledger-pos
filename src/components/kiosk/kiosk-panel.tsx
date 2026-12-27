@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { toast } from "sonner";
-import { formatMoney, shortId } from "@/lib/format";
+import { formatMoney, formatNumber, shortId } from "@/lib/format";
 import type { Product } from "@/lib/catalog";
 import type { CartLine } from "@/lib/cart";
 import { useWalletContext } from "@/components/providers/wallet-provider";
@@ -15,6 +15,8 @@ import { ProductGrid } from "./product-grid";
 import { PromoBanner } from "./promo-banner";
 import { VoucherSection } from "./voucher-section";
 import { WalletCard } from "./wallet-card";
+
+const POINTS_REFRESH_DELAYS_MS = [3_000, 8_000];
 
 export function KioskPanel({
   onOpenAccount,
@@ -69,6 +71,12 @@ export function KioskPanel({
     setLines([]);
     setLastCheckout(result);
     void refresh();
+    // Points are credited asynchronously, so look again once they should be in.
+    if (result.pointsEarned) {
+      POINTS_REFRESH_DELAYS_MS.forEach((delay) =>
+        window.setTimeout(() => void refresh(), delay),
+      );
+    }
     toast.success("Pembayaran berhasil", {
       description: `Transaksi ${shortId(result.transactionId, 12)}, ${formatMoney(
         result.totalAmount,
@@ -103,6 +111,12 @@ export function KioskPanel({
                   {shortId(lastCheckout.transactionId, 12)}
                 </span>
               </p>
+              {lastCheckout.pointsEarned ? (
+                <p className="mt-0.5 text-[11px] text-ink-500">
+                  {formatNumber(lastCheckout.pointsEarned)} A-Poin segera masuk ke
+                  dompet Anda
+                </p>
+              ) : null}
               <button
                 type="button"
                 onClick={onViewLedger}
