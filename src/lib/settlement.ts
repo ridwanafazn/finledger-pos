@@ -1,6 +1,7 @@
 import { api, withIdempotencyKey } from "@/lib/api";
 import { parseBackendDate, toBackendDate } from "@/lib/format";
 import type {
+  AccountResponse,
   PageResponse,
   SettlementPreviewResponse,
   SettlementResponse,
@@ -15,21 +16,57 @@ export interface Period {
 }
 
 /**
- * From the end of the last batch until a minute ago. Batches never overlap and
- * never reach past the last minute, so no payment is skipped or paid twice.
+ * Every stretch no batch covers yet, oldest first, from the day the store's
+ * account opened until a minute ago. A cancelled batch leaves its stretch open.
  */
-export function nextPeriod(
+export function openPeriods(
   batches: SettlementResponse[],
+  openedAt?: string,
   now = new Date(),
-): Period {
-  const end = new Date(Math.floor(now.getTime() / MINUTE - 1) * MINUTE);
-  const ends = batches
-    .filter((batch) => batch.status !== "CANCELLED")
-    .map((batch) => parseBackendDate(batch.periodEnd).getTime());
-  return {
-    start: new Date(ends.length ? Math.max(...ends) : end.getTime() - 30 * DAY),
-    end,
+): Period[] {
+  const end = Math.floor(now.getTime() / MINUTE - 1) * MINUTE;
+  let start = openedAt
+    ? Math.floor(parseBackendDate(openedAt).getTime() / MINUTE) * MINUTE
+    : end - 30 * DAY;
+  const periods: Period[] = [];
+  const add = (until: number) => {
+    if (until > start)
+      periods.push({ start: new Date(start), end: new Date(until) });
   };
+  batches
+    .filter((batch) => batch.status !== "CANCELLED")
+    .map((batch) => ({
+      start: parseBackendDate(batch.periodStart).getTime(),
+      end: parseBackendDate(batch.periodEnd).getTime(),
+    }))
+    .sort((a, b) => a.start - b.start)
+    .forEach((batch) => {
+      add(Math.min(batch.start, end));
+      start = Math.max(start, batch.end);
+    });
+  add(end);
+  return periods;
+}
+
+/** The open stretches of one store, from all its batches. */
+export async function fetchOpenPeriods(merchantId: string): Promise<Period[]> {
+  const batches: SettlementResponse[] = [];
+  const accounts = api.get<PageResponse<AccountResponse>>("/ledger/accounts", {
+    params: { ownerId: merchantId, currency: "IDR", size: 1 },
+    skipErrorToast: true,
+  });
+  for (let page = 0, total = 1; page < total; page += 1) {
+    const { data } = await api.get<PageResponse<SettlementResponse>>(
+      "/settlements",
+      { params: { merchantId, page, size: 100 }, skipErrorToast: true },
+    );
+    batches.push(...data.content);
+    total = data.page.totalPages;
+  }
+  return openPeriods(
+    batches.filter((batch) => batch.currency === "IDR"),
+    (await accounts).data.content[0]?.createdAt,
+  );
 }
 
 /**
@@ -41,12 +78,10 @@ export function toInputValue(date: Date): string {
   return local.toISOString().slice(0, date.getSeconds() ? 19 : 16);
 }
 
-export async function fetchBatches(
-  merchantId?: string,
-): Promise<SettlementResponse[]> {
+export async function fetchBatches(): Promise<SettlementResponse[]> {
   const { data } = await api.get<PageResponse<SettlementResponse>>(
     "/settlements",
-    { params: { merchantId, size: 50 }, skipErrorToast: true },
+    { params: { size: 50 }, skipErrorToast: true },
   );
   return data.content;
 }

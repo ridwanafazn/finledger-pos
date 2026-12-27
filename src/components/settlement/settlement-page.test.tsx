@@ -73,6 +73,26 @@ it("retries with the same key while the result is unknown", async () => {
   expect(new Set(keys).size).toBe(1);
 });
 
+it("offers the period of a cancelled batch again", async () => {
+  const dialog = await createBatch();
+  const { periodStart, periodEnd } = backend.batches[0];
+  backend.batches.unshift({
+    ...backend.batches[0],
+    id: "batch-2",
+    status: "PAID",
+    periodStart: periodEnd,
+    periodEnd: "2099-01-01T00:00:00",
+  });
+  await click("Batalkan batch");
+  await click("Ya, batalkan");
+  expect(await dialog.findByText("Dibatalkan")).toBeVisible();
+  await click("Tutup");
+  await click("Hitung pencairan");
+  await click("Buat batch");
+  await screen.findByRole("dialog");
+  expect(backend.batches[0]).toMatchObject({ periodStart, periodEnd });
+});
+
 it("explains an overlapping period", async () => {
   openAsAdmin();
   await click("Hitung pencairan");

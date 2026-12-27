@@ -274,7 +274,7 @@ export class FakeBackend {
   }
 
   private page(config: InternalAxiosRequestConfig, content: unknown[]) {
-    return this.ok(config, { content, page: { totalElements: content.length } });
+    return this.ok(config, { content, page: { totalElements: content.length, totalPages: 1 } });
   }
 
   private ok(config: InternalAxiosRequestConfig, data: unknown): AxiosResponse {

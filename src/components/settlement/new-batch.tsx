@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,8 @@ import { MERCHANT_ID } from "@/lib/config";
 import { newIdempotencyKey } from "@/lib/idempotency";
 import {
   createBatch,
-  nextPeriod,
+  fetchOpenPeriods,
+  type Period,
   previewBatch,
   toInputValue,
 } from "@/lib/settlement";
@@ -20,6 +21,12 @@ import type {
 } from "@/types/api";
 import { Breakdown } from "./batch-parts";
 
+const EMPTY = { from: "", to: "" };
+const toInputs = (period?: Period) =>
+  period
+    ? { from: toInputValue(period.start), to: toInputValue(period.end) }
+    : EMPTY;
+
 export function NewBatch({
   batches,
   onCreated,
@@ -27,16 +34,9 @@ export function NewBatch({
   batches: SettlementResponse[];
   onCreated: (batch: SettlementResponse) => void;
 }) {
-  const suggest = (merchant: string, list = batches) => {
-    const period = nextPeriod(list.filter((b) => b.merchantId === merchant));
-    return {
-      from: toInputValue(period.start),
-      to: toInputValue(period.end),
-    };
-  };
   const [merchantId, setMerchantId] = useState(MERCHANT_ID);
-  const [period, setPeriod] = useState(() => suggest(MERCHANT_ID));
-  /** Until someone picks a time, every calculation runs up to a minute ago. */
+  const [period, setPeriod] = useState(EMPTY);
+  /** Until someone picks a time, the oldest stretch with sales is used. */
   const [picked, setPicked] = useState(false);
   const [busy, setBusy] = useState<"preview" | "create" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +45,25 @@ export function NewBatch({
     data: SettlementPreviewResponse;
     key: string;
   } | null>(null);
+
+  // Fills the dates in, again after the list changes. Calculating looks them up
+  // anew and reports any error, so a failure here can stay silent.
+  useEffect(() => {
+    if (picked || !merchantId.trim()) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      fetchOpenPeriods(merchantId.trim()).then(
+        (periods) => {
+          if (!stale) setPeriod(toInputs(periods[0]));
+        },
+        () => undefined,
+      );
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [merchantId, picked, batches]);
 
   function edit(change: () => void) {
     change();
@@ -55,24 +74,36 @@ export function NewBatch({
   async function handlePreview(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const range = picked ? period : suggest(merchantId.trim());
-    setPeriod(range);
-    const start = new Date(range.from);
-    const end = new Date(range.to);
+    const start = new Date(period.from);
+    const end = new Date(period.to);
     setPreview(null);
-    if (!(end > start)) {
+    if (picked && !(end > start)) {
       setError("Akhir periode harus setelah awalnya.");
       return;
     }
-    if (end.getTime() > Date.now() - 60_000) {
+    if (picked && end.getTime() > Date.now() - 60_000) {
       setError("Akhir periode harus sudah lewat minimal satu menit.");
       return;
     }
     setBusy("preview");
     setError(null);
     try {
-      const data = await previewBatch(merchantId.trim(), { start, end });
-      setPreview({ data, key: newIdempotencyKey() });
+      const merchant = merchantId.trim();
+      const periods = picked
+        ? [{ start, end }]
+        : await fetchOpenPeriods(merchant);
+      if (!periods.length) {
+        setError("Semua penjualan sudah masuk batch. Coba lagi dalam dua menit.");
+        return;
+      }
+      // A stretch without sales cannot become a batch, so look at the next one.
+      for (const next of periods) {
+        const data = await previewBatch(merchant, next);
+        if (!data.payable && next !== periods.at(-1)) continue;
+        setPeriod(toInputs(next));
+        setPreview({ data, key: newIdempotencyKey() });
+        break;
+      }
     } catch (caught) {
       const problem = toApiProblem(caught);
       setError(problem.detail ?? problem.title);
@@ -88,7 +119,7 @@ export function NewBatch({
     try {
       const batch = await createBatch(preview.data, preview.key);
       setPreview(null);
-      setPeriod(suggest(batch.merchantId, [batch, ...batches]));
+      setPeriod(EMPTY);
       setPicked(false);
       onCreated(batch);
     } catch (caught) {
@@ -125,7 +156,7 @@ export function NewBatch({
               edit(() => {
                 setMerchantId(event.target.value);
                 setPicked(false);
-                setPeriod(suggest(event.target.value.trim()));
+                setPeriod(EMPTY);
               })
             }
           />
@@ -142,7 +173,7 @@ export function NewBatch({
               id={`period-${field}`}
               type="datetime-local"
               step={period[field].length > 16 ? 1 : undefined}
-              required
+              required={picked}
               value={period[field]}
               onChange={(event) =>
                 edit(() => {

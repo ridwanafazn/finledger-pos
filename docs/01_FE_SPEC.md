@@ -127,7 +127,8 @@ akun mungkin sudah dibuat, bukan gagal.
 ### 8.1b Pencairan ke toko `/settlement`
 
 Khusus admin, dibuka dari halaman Akun. Alurnya hitung, buat batch, lalu bayar dengan konfirmasi. Periode
-dimulai dari akhir batch terakhir sampai satu menit lalu. Satu batch memakai satu key bayar; bila jawabannya
+yang disarankan adalah rentang tertua yang belum masuk batch dan ada penjualannya, dihitung sejak akun toko dibuka
+sampai satu menit lalu. Periode batch yang dibatalkan ikut ditawarkan lagi. Satu batch memakai satu key bayar; bila jawabannya
 hilang, layar membaca ulang status batch sebelum menampilkan hasil.
 
 ### 8.2 Akun `/akun`

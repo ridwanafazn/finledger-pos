@@ -14,8 +14,8 @@ Seeded by the backend (`app.security.users`):
 | `merchant` | `merchant123` | MERCHANT | Merchant-side checkout |
 | `customer` | `customer123` | CUSTOMER | Customer checkout and redeem |
 
-> Account creation (`POST /ledger/accounts`) requires **ADMIN**. Use `admin` for the
-> first run so the demo wallet can be provisioned.
+> The backend opens wallets for `customer` and `merchant` when it starts. The wallet that `admin`
+> shops from comes from `deploy/seed-demo.sh` in the engine repository.
 
 Each user spends from the wallet owned by their own username; the backend rejects any other
 owner. `ADMIN` sessions use `NEXT_PUBLIC_OWNER_ID` (default `demo-customer`). Payments go to
