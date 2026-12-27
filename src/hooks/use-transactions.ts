@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, toApiProblem } from "@/lib/api";
+import { getWalletOwnerId } from "@/lib/auth";
 import type {
   ApiProblem,
   PageResponse,
@@ -48,7 +49,9 @@ export function useTransactions(size: number, version: number) {
   };
 }
 
-// Journals are immutable, so a loaded one never goes stale.
+// Journals are immutable, so a loaded one never goes stale. The owner is part
+// of the key because this outlives a sign-out in the same tab.
+const journalKey = (id: string) => `${getWalletOwnerId()}:${id}`;
 const journals = new Map<string, TransactionDetailResponse>();
 
 export function useJournal(id: string | null) {
@@ -59,14 +62,14 @@ export function useJournal(id: string | null) {
   } | null>(null);
 
   useEffect(() => {
-    if (!id || journals.has(id)) return;
+    if (!id || journals.has(journalKey(id))) return;
     let cancelled = false;
     api
       .get<TransactionDetailResponse>(`/ledger/transactions/${id}`, {
         skipErrorToast: true,
       })
       .then(({ data }) => {
-        journals.set(id, data);
+        journals.set(journalKey(id), data);
         if (!cancelled) setLoaded(data);
       })
       .catch((caught: unknown) => {
@@ -78,7 +81,7 @@ export function useJournal(id: string | null) {
   }, [id]);
 
   const journal = id
-    ? (journals.get(id) ?? (loaded?.id === id ? loaded : null))
+    ? (journals.get(journalKey(id)) ?? (loaded?.id === id ? loaded : null))
     : null;
   return {
     journal,

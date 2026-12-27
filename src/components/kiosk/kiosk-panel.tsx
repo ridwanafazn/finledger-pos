@@ -19,11 +19,13 @@ interface Paid {
   result: CheckoutResponse;
   /** Points balance once the reward is in; null when it cannot be known. */
   target: number | null;
+  /** Wallet version at payment; anything newer was fetched afterwards. */
+  walletVersion: number;
   late: boolean;
 }
 
 export function KioskPanel() {
-  const { points, refresh } = useWalletContext();
+  const { points, version, refresh } = useWalletContext();
   const lines = useCart();
   const count = cartCount(lines);
   const total = cartTotal(lines);
@@ -35,6 +37,7 @@ export function KioskPanel() {
     setPaid({
       result,
       target: points ? points.balance - pointsUsed + earned : null,
+      walletVersion: version,
       late: false,
     });
     clearCart();
@@ -55,9 +58,14 @@ export function KioskPanel() {
     }
   }
 
-  function pointsState({ result, target, late }: Paid): PointsState {
+  function pointsState(paid: Paid): PointsState {
+    const { result, target, walletVersion, late } = paid;
     if (!result.pointsEarned) return "none";
-    if (target !== null && points && points.balance >= target) return "credited";
+    // The balance from before the payment can already be above the target.
+    const refreshed = version > walletVersion;
+    if (refreshed && target !== null && points && points.balance >= target) {
+      return "credited";
+    }
     return late ? "late" : "pending";
   }
 

@@ -5,4 +5,3 @@
  */
 export const DEMO_OWNER_ID = process.env.NEXT_PUBLIC_OWNER_ID ?? "demo-customer";
 export const MERCHANT_ID = process.env.NEXT_PUBLIC_MERCHANT_ID ?? "merch-001";
-

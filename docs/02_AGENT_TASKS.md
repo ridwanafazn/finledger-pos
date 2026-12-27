@@ -160,6 +160,8 @@ Aturan tetap:
 - [x] Riwayat transaksi dengan jurnal dua sisi per mata uang.
 - [x] Waktu dari backend dibaca sebagai UTC.
 - [ ] Test otomatis frontend dan CI.
+- [ ] Percobaan bayar ulang setelah timeout memakai key baru (§10.2), jadi bisa tertagih dua kali bila
+  request pertama ternyata sudah diproses.
 
 Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
 
