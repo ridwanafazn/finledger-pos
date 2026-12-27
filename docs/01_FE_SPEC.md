@@ -1,4 +1,4 @@
-# 01. Frontend Specification — zLedger
+# 01. Frontend Specification — Kiosq
 
 > Dokumen ini adalah **single source of truth** untuk UI/UX dan integrasi API.
 > Jika ada konflik dengan `README.md` atau instruksi lain, dokumen ini yang menang.
@@ -8,7 +8,7 @@
 
 ## 1. Konteks & Tujuan
 
-Web kiosk **zLedger** di atas **FinLedger Engine** (backend double-entry ledger berkonkurensi tinggi).
+Web kiosk **Kiosq**, frontend dari proyek zLedger, di atas **FinLedger Engine** (backend double-entry ledger berkonkurensi tinggi).
 Tujuan utama: **demonstrasi ke tech recruiter** bahwa backend sanggup menangani idempotency,
 multi-tender, dan konkurensi, lewat kiosk belanja yang memperlihatkan jurnal dua sisi.
 
@@ -65,7 +65,7 @@ Aturan:
 
 - Radius 4px untuk kontrol dan 8px untuk panel. Tanpa shadow dan tanpa glass.
 - Kartu hanya untuk label produk, panel keranjang, dan panel jurnal. Daftar lain memakai garis pemisah.
-- Logo: huruf Z dari satu keping yang dipakai dua kali, keping kedua diputar setengah lingkaran: debit dan kredit yang selalu sama besar (`brand-mark.tsx`, `icon.svg`).
+- Logo: huruf q dari Kiosq yang sekaligus keranjang belanja: gagang kuning di atas wadah putih (`brand-mark.tsx`, `icon.svg`).
 - Splash: sekitar 1,2 detik, sekali per tab, dari CSS saja (`splash.tsx`). Ketukan atau tombol apa pun mengakhirinya, dan tidak diputar bila pengguna meminta gerak dikurangi. Saat pindah halaman hanya logo di header yang menyatu lagi (260 ms), tanpa menahan halaman.
 - Ikon `lucide-react` di navigasi, kategori, saldo, jenis transaksi, dan tab bukti. Selalu ditemani teks.
 - Foto produk asli dimuat lewat URL dengan `next/image`; bila gagal, tampil ikon. Sumber dan lisensi ada di `README.md`.

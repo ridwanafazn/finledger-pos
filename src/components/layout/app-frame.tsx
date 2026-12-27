@@ -68,7 +68,7 @@ function Header({ pathname }: { pathname: string }) {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:gap-x-10 px-4 py-3.5 sm:px-6">
         <Link
           href="/"
-          aria-label="zLedger, ke halaman belanja"
+          aria-label="Kiosq, ke halaman belanja"
           className="flex min-h-11 items-center"
         >
           <BrandMark

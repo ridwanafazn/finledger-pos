@@ -96,7 +96,7 @@ export function BatchDialog({
           <Breakdown batch={batch} />
           {batch.status === "PENDING" && batch.feeAmount > 0 ? (
             <p className="mt-3 text-sm text-ink-700">
-              Saat batch dibayar, fee dicatat sebagai pendapatan zLedger.
+              Saat batch dibayar, fee dicatat sebagai pendapatan Kiosq.
             </p>
           ) : null}
 

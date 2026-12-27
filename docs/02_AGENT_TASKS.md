@@ -1,4 +1,4 @@
-# 02. Agent Execution Roadmap — zLedger
+# 02. Agent Execution Roadmap — Kiosq
 
 **Dear Frontend Agent,**
 
@@ -168,6 +168,7 @@ Aturan tetap:
 - [x] Reset password oleh admin dan ganti password di halaman Akun.
 - [x] Akun demo di `/login` hanya mengisi form; masuk tetap lewat tombol Masuk.
 - [x] Layar `/voucher` untuk admin, dan nama pemilik di Riwayat admin.
+- [x] Aplikasi bernama Kiosq, dengan logo q berbentuk keranjang.
 
 Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
 

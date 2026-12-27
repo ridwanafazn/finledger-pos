@@ -14,12 +14,12 @@ const archivo = Archivo({
 
 export const metadata: Metadata = {
   title: {
-    default: "zLedger",
-    template: "%s - zLedger",
+    default: "Kiosq",
+    template: "%s - Kiosq",
   },
   description:
-    "Kiosk belanja zLedger. Bayar dengan saldo dan A-Poin, lalu lihat jurnal dua sisi dari setiap transaksi.",
-  applicationName: "zLedger",
+    "Kiosq, kiosk belanja. Bayar dengan saldo dan A-Poin, lalu lihat jurnal dua sisi dari setiap transaksi.",
+  applicationName: "Kiosq",
 };
 
 export const viewport: Viewport = {

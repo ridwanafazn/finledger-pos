@@ -124,24 +124,24 @@
 }
 
 /* The mark comes together again when the page changes. */
-@keyframes join-top {
+@keyframes join-handle {
+  from {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes join-basket {
   from {
     transform: translateX(-9px);
   }
 }
 
-@keyframes join-bottom {
-  from {
-    transform: translateX(9px);
-  }
-}
-
 @utility animate-join {
-  [data-piece="top"] {
-    animation: join-top 260ms var(--ease-out-quart);
+  [data-piece="handle"] {
+    animation: join-handle 260ms var(--ease-out-quart);
   }
-  [data-piece="bottom"] {
-    animation: join-bottom 260ms var(--ease-out-quart);
+  [data-piece="basket"] {
+    animation: join-basket 260ms var(--ease-out-quart);
   }
 }
 
@@ -161,23 +161,23 @@ html[data-splash] .splash {
   animation: splash-lift 340ms 880ms cubic-bezier(0.7, 0, 0.2, 1) forwards;
 }
 
-.splash-pieces [data-piece="top"] {
-  animation: splash-top 400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.splash-pieces [data-piece="handle"] {
+  animation: splash-handle 400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.splash-pieces [data-piece="bottom"] {
-  animation: splash-bottom 400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.splash-pieces [data-piece="basket"] {
+  animation: splash-basket 400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 /* The mark forms in the centre, then makes room for the name. */
 .splash-lockup {
-  --splash-shift: 5.6rem;
+  --splash-shift: 4.1rem;
   animation: splash-settle 380ms 420ms var(--ease-out-quart) both;
 }
 
 @media (min-width: 40rem) {
   .splash-lockup {
-    --splash-shift: 8.4rem;
+    --splash-shift: 6.15rem;
   }
 }
 
@@ -195,15 +195,15 @@ html[data-splash] .splash {
   animation: splash-word 320ms 440ms var(--ease-out-quart) both;
 }
 
-@keyframes splash-top {
+@keyframes splash-handle {
   from {
-    transform: translateX(-60vw);
+    transform: translateY(-60vh);
   }
 }
 
-@keyframes splash-bottom {
+@keyframes splash-basket {
   from {
-    transform: translateX(60vw);
+    transform: translateX(-60vw);
   }
 }
 

@@ -26,8 +26,8 @@ it("splits a payout between the store and the fee", () => {
   );
   expect(group.out.map((line) => line.party)).toEqual(["Toko merch-001"]);
   expect(group.in.map((line) => line.party)).toEqual([
-    "Kas zLedger",
-    "Fee zLedger",
+    "Kas Kiosq",
+    "Fee Kiosq",
   ]);
   expect(group.difference).toBe(0);
 });

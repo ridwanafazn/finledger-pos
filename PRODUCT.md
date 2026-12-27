@@ -41,8 +41,8 @@ concurrency, idempotency and reconciliation checks against the live backend.
 
 ## Brand Commitments
 
-- Name: zLedger. Loyalty currency: A-Poin.
-- Logo: a Z built from one piece used twice, the second turned half a circle: debit and credit, always equal. It comes together in the splash. Never ship a screen without logo, icons or photos.
+- Name: Kiosq (the front end; the whole project and its backend are zLedger). Loyalty currency: A-Poin.
+- Logo: the q of Kiosq, which is also a shopping basket: a yellow handle over a white basket. It comes together in the splash. Never ship a screen without logo, icons or photos.
 - Must not look like a generic AI-generated interface (owner's explicit request).
 
 ## Evidence on Hand

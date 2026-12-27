@@ -31,7 +31,7 @@ export const TRANSACTION_TITLE: Record<ReferenceType, string> = {
 function partyName(entry: JournalEntry, ownerId: string): string {
   if (entry.ownerId === ownerId) return "Dompet Anda";
   if (entry.ownerId.startsWith("system")) {
-    return entry.accountType === "REVENUE" ? "Fee zLedger" : "Kas zLedger";
+    return entry.accountType === "REVENUE" ? "Fee Kiosq" : "Kas Kiosq";
   }
   if (entry.accountType === "REVENUE") return `Toko ${entry.ownerId}`;
   return entry.ownerId;

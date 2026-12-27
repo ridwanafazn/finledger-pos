@@ -1,6 +1,6 @@
-# zLedger
+# Kiosq
 
-A retail kiosk demo built on the **FinLedger Engine** — a high-concurrency double-entry
+The front end of the zLedger project: a retail kiosk demo built on the **FinLedger Engine** — a high-concurrency double-entry
 ledger backend. Browse a supermarket shelf, add to cart, pay
 with IDR and A-Poin, then open the balanced journal behind every purchase.
 
@@ -69,7 +69,7 @@ merchant `NEXT_PUBLIC_MERCHANT_ID` (default `merch-001`).
 ## Project Structure
 
 ```
-zledger-pos/
+finledger-pos/
 ├── docs/
 │   ├── 01_FE_SPEC.md        # UI/UX rules, design tokens, API contract
 │   └── 02_AGENT_TASKS.md    # Phased implementation roadmap
