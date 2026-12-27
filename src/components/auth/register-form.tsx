@@ -4,29 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
 import { signIn, toApiProblem, api } from "@/lib/api";
 import { hasSession } from "@/lib/auth";
+import { validateUser } from "@/lib/users";
 import type { RegisterRequest, UserResponse } from "@/types/api";
 import { PasswordField } from "./password-field";
 
 type Field = "username" | "password";
 type Errors = Partial<Record<Field | "form", string>>;
-
-/** The same limits as RegisterRequest in the backend. */
-function validate(username: string, password: string): Errors {
-  const errors: Errors = {};
-  if (!/^[A-Za-z0-9._-]{3,32}$/.test(username)) {
-    errors.username =
-      "Pakai 3 sampai 32 karakter: huruf, angka, titik, garis bawah, atau strip.";
-  }
-  if (password.length < 8 || password.length > 72) {
-    errors.password = "Pakai 8 sampai 72 karakter.";
-  }
-  return errors;
-}
 
 export function RegisterForm() {
   const router = useRouter();
@@ -56,7 +45,7 @@ export function RegisterForm() {
     if (pending) return;
 
     const name = username.trim();
-    const invalid = validate(name, password);
+    const invalid = validateUser(name, password);
     if (invalid.username || invalid.password) return fail(invalid);
 
     setPending(true);
@@ -174,26 +163,5 @@ export function RegisterForm() {
         </Link>
       </p>
     </form>
-  );
-}
-
-function Hint({
-  id,
-  error,
-  children,
-}: {
-  id: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <p
-      id={id}
-      className={
-        error ? "text-sm font-semibold text-danger" : "text-sm text-ink-500"
-      }
-    >
-      {error ?? children}
-    </p>
   );
 }

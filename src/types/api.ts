@@ -77,6 +77,10 @@ export interface TransactionSummaryResponse {
   createdAt: string;
   entryCount: number;
   totalAmount: number;
+  /** Owner of the debited account; for a payment, the customer. */
+  payerId?: string;
+  /** The refund journal, once this transaction has been reversed. */
+  reversedById?: string;
 }
 
 export interface Entry {
@@ -99,7 +103,14 @@ export interface TransactionDetailResponse {
   totalDebit: number;
   totalCredit: number;
   balanced: boolean;
+  reversedById?: string;
   entries: Entry[];
+}
+
+export interface ReversalResponse {
+  originalTransactionId: string;
+  reversalTransactionId: string;
+  pointsRevoked?: number;
 }
 
 export interface TenderDetail {
@@ -148,6 +159,10 @@ export interface RegisterRequest {
   username: string;
   password: string;
   fullName?: string;
+}
+
+export interface UserCreateRequest extends RegisterRequest {
+  roles: string[];
 }
 
 export type SettlementStatus = "PENDING" | "PAID" | "CANCELLED";

@@ -27,7 +27,7 @@ concurrency, idempotency and reconciliation checks against the live backend.
 ## Operating Context
 
 - Flow: sign in, browse, cart, pay with two tenders, see points arrive, open the ledger.
-- Routes: `/login`, `/daftar`, `/settlement` (admin), `/` (shop), `/ledger` (history), `/akun`, `/proof`.
+- Routes: `/login`, `/daftar`, `/pengembalian`, `/settlement` and `/pengguna` (admin), `/` (shop), `/ledger` (history), `/akun`, `/proof`.
 - The developer runs it locally; the public deployment is resource-limited.
 
 ## Capabilities and Constraints
@@ -36,7 +36,8 @@ concurrency, idempotency and reconciliation checks against the live backend.
 - 1 A-Poin per Rp1.000 paid with IDR, credited asynchronously, revoked on refund.
 - Ten static demo products; the backend has no product endpoint. Photos are real and load by URL;
   credits are in README.md.
-- No discounts, delivery, top-up or user management screen exist.
+- Admins refund whole purchases, pay stores, and add or disable accounts. Partial refunds do not exist.
+- No discounts, delivery, top-up or password reset exist.
 
 ## Brand Commitments
 

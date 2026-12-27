@@ -64,7 +64,9 @@ export function BatchDialog({
       if (current?.status !== ACTIONS[kind].result) {
         setError(
           current
-            ? (problem.detail ?? problem.title)
+            ? problem.errorCode === "BALANCE_INSUFFICIENT"
+              ? "Saldo toko kurang karena ada pengembalian setelah periode ini. Batalkan batch ini, lalu hitung lagi supaya pengembaliannya ikut dipotong. Pengembalian yang baru terjadi bisa dihitung setelah dua menit."
+              : (problem.detail ?? problem.title)
             : "Belum ada jawaban dari backend, jadi hasilnya belum pasti. Coba lagi; batch ini tidak akan dibayar dua kali.",
         );
       }

@@ -1,7 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
-import { setSession } from "@/lib/auth";
 import { FakeBackend } from "@/test/backend";
 import { SettlementPage } from "./settlement-page";
 
@@ -12,14 +11,7 @@ beforeEach(() => {
 });
 
 function openAsAdmin() {
-  setSession({
-    accessToken: backend.accessToken,
-    refreshToken: backend.refreshToken,
-    tokenType: "Bearer",
-    expiresInSeconds: 3_600,
-    username: "admin",
-    roles: ["ADMIN"],
-  });
+  backend.asAdmin();
   render(<SettlementPage />);
 }
 
@@ -71,6 +63,14 @@ it("retries with the same key while the result is unknown", async () => {
     .map((request) => request.key);
   expect(keys).toHaveLength(2);
   expect(new Set(keys).size).toBe(1);
+});
+
+it("explains how to settle a refund that came after the period", async () => {
+  const dialog = await createBatch();
+  backend.failNext("/pay", { status: 400, errorCode: "BALANCE_INSUFFICIENT" });
+  await click("Bayar ke toko");
+  await click("Ya, bayar");
+  expect(await dialog.findByText(/Batalkan batch ini, lalu hitung lagi/)).toBeVisible();
 });
 
 it("offers the period of a cancelled batch again", async () => {

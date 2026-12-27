@@ -6,6 +6,7 @@ import type {
   Entry,
   ReferenceType,
   SettlementResponse,
+  UserResponse,
 } from "@/types/api";
 
 interface Journal {
@@ -15,6 +16,7 @@ interface Journal {
   description: string;
   createdAt: string;
   totalDebit: number;
+  reversedById?: string;
   entries: Array<Pick<Entry, "id" | "ownerId" | "accountType" | "currency" | "entryType" | "amount">>;
 }
 
@@ -35,6 +37,16 @@ export class FakeBackend {
   journals: Journal[] = [];
   batches: SettlementResponse[] = [];
   usernames = ["customer"];
+  users: UserResponse[] = ["admin", "sari"].map((username) => ({
+    id: `user-${username}`,
+    username,
+    email: "",
+    fullName: "",
+    enabled: true,
+    roles: [username === "admin" ? "ADMIN" : "CUSTOMER"],
+    createdAt: "2026-12-27T05:43:00",
+    updatedAt: "2026-12-27T05:43:00",
+  }));
   requests: Array<{ method: string; url: string; key?: string; auth?: string }> = [];
   faults: Array<{ url: string; fault: Fault }> = [];
   accessToken = "access-1";
@@ -51,6 +63,19 @@ export class FakeBackend {
       expiresInSeconds: 3_600,
       username: "customer",
       roles: ["CUSTOMER"],
+    });
+    return this;
+  }
+
+  /** Signs in as an admin instead of a customer. */
+  asAdmin() {
+    setSession({
+      accessToken: this.accessToken,
+      refreshToken: this.refreshToken,
+      tokenType: "Bearer",
+      expiresInSeconds: 3_600,
+      username: "admin",
+      roles: ["ADMIN"],
     });
     return this;
   }
@@ -150,13 +175,17 @@ export class FakeBackend {
         })),
       );
     }
-    if (url === "/ledger/transactions") {
-      const { referenceType, page = 0, size = 20 } = config.params ?? {};
+    if (url.startsWith("/users")) return this.manageUsers(config, url, body);
+    if (url.endsWith("/reverse")) return this.reverse(config, url.split("/")[3], body.reason);
+    if (url.split("?")[0] === "/ledger/transactions") {
+      const query = Object.fromEntries(new URLSearchParams(url.split("?")[1]));
+      const { referenceType, ownerId, page = 0, size = 20 } = { ...query, ...config.params };
       return this.page(
         config,
         this.journals
           .filter((j) => !referenceType || j.referenceType === referenceType)
-          .map((j) => ({ ...j, entryCount: j.entries.length, totalAmount: j.totalDebit }))
+          .filter((j) => !ownerId || j.entries.some((e) => e.ownerId === ownerId))
+          .map((j) => ({ ...j, payerId: j.entries[0]?.ownerId, entryCount: j.entries.length, totalAmount: j.totalDebit }))
           .reverse()
           .slice(page * size, (page + 1) * size),
       );
@@ -168,6 +197,60 @@ export class FakeBackend {
         : this.problem(config, { status: 404, errorCode: "NOT_FOUND" });
     }
     return this.page(config, []);
+  }
+
+  private reverse(config: InternalAxiosRequestConfig, id: string, reason: string) {
+    const payment = this.journals.find((j) => j.id === id);
+    if (!payment) return this.problem(config, { status: 404 });
+    if (payment.reversedById) {
+      return this.problem(config, { status: 400, detail: "sudah pernah dibalik" });
+    }
+    payment.reversedById = `refund-${id}`;
+    this.journals.push({
+      ...payment,
+      id: payment.reversedById,
+      reversedById: undefined,
+      referenceType: "REFUND",
+      description: reason,
+      entries: payment.entries.map((entry) => ({
+        ...entry,
+        entryType: entry.entryType === "DEBIT" ? "CREDIT" : "DEBIT",
+      })),
+    });
+    const reward = this.journals.find((j) => j.idempotencyKey === `REWARD-${id}`);
+    return this.ok(config, {
+      reversalTransactionId: payment.reversedById,
+      pointsRevoked: reward?.totalDebit ?? 0,
+    });
+  }
+
+  private manageUsers(
+    config: InternalAxiosRequestConfig,
+    url: string,
+    body: Partial<UserResponse>,
+  ) {
+    const [path, search] = url.split("?");
+    const [, , id] = path.split("/");
+    if (id) {
+      const user = this.users.find((item) => item.id === id);
+      if (!user) return this.problem(config, { status: 404 });
+      if (config.method === "patch") user.enabled = body.enabled === true;
+      return this.ok(config, user);
+    }
+    if (config.method === "get") {
+      const q = new URLSearchParams(search).get("q") ?? "";
+      return this.page(config, this.users.filter((user) => user.username.includes(q)));
+    }
+    if (this.users.some((user) => user.username === body.username)) {
+      return this.problem(config, {
+        status: 409,
+        errorCode: "CONFLICT",
+        detail: `Username '${body.username}' sudah dipakai`,
+      });
+    }
+    const user = { ...this.users[1], ...body, id: `user-${body.username}`, enabled: true };
+    this.users.unshift(user);
+    return this.ok(config, user);
   }
 
   private settle(
@@ -274,7 +357,7 @@ export class FakeBackend {
   }
 
   private page(config: InternalAxiosRequestConfig, content: unknown[]) {
-    return this.ok(config, { content, page: { totalElements: content.length, totalPages: 1 } });
+    return this.ok(config, { content, page: { number: 0, totalElements: content.length, totalPages: 1 } });
   }
 
   private ok(config: InternalAxiosRequestConfig, data: unknown): AxiosResponse {

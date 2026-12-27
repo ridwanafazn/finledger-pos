@@ -162,6 +162,7 @@ export function LedgerPanel() {
                         </span>
                         <span className="block text-xs">
                           {formatDateTime(item.createdAt)}
+                          {item.reversedById ? ", sudah dikembalikan" : null}
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2 font-bold tabular-nums">

@@ -129,7 +129,20 @@ akun mungkin sudah dibuat, bukan gagal.
 Khusus admin, dibuka dari halaman Akun. Alurnya hitung, buat batch, lalu bayar dengan konfirmasi. Periode
 yang disarankan adalah rentang tertua yang belum masuk batch dan ada penjualannya, dihitung sejak akun toko dibuka
 sampai satu menit lalu. Periode batch yang dibatalkan ikut ditawarkan lagi. Satu batch memakai satu key bayar; bila jawabannya
-hilang, layar membaca ulang status batch sebelum menampilkan hasil.
+hilang, layar membaca ulang status batch sebelum menampilkan hasil. Bila saldo toko kurang karena pengembalian yang
+datang belakangan, layar menyarankan batch dibatalkan lalu dihitung lagi.
+
+### 8.1c Pengembalian `/pengembalian`
+
+Khusus admin. Daftar belanja (`referenceType=PAYMENT`) dengan pencarian username lengkap. Dialognya menampilkan
+jurnal belanja, meminta alasan, lalu konfirmasi. Yang dikembalikan selalu seluruh pembayaran, dan poinnya ikut
+ditarik. Bila jawabannya hilang, layar membaca `reversedById` sebelum menampilkan hasil. Jenis jurnal lain
+sengaja tidak ditawarkan.
+
+### 8.1d Pengguna `/pengguna`
+
+Khusus admin. Daftar akun dengan pencarian, filter peran, dan filter status; tambah akun; aktifkan atau nonaktifkan
+dengan konfirmasi. Akun sendiri tidak bisa dinonaktifkan.
 
 ### 8.2 Akun `/akun`
 
@@ -193,6 +206,9 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 | `POST` | `/vouchers/{voucherId}/redeem` | **header** | Redeem voucher atomik (kuota + poin) |
 | `POST` | `/vouchers`, `PATCH /vouchers/{id}/status` | **header** | Voucher uji untuk `/proof` |
 | `POST` / `GET` | `/reconciliation/runs` | header untuk `POST` | Rekonsiliasi di `/proof` |
+| `POST` | `/ledger/transactions/{id}/reverse` | ya | Kembalikan satu belanja (ADMIN) |
+| `GET` | `/users`, `/users/{id}` | tidak | Daftar dan detail akun (ADMIN) |
+| `POST`, `PATCH` | `/users`, `/users/{id}/status` | ya | Tambah akun, aktifkan, atau nonaktifkan (ADMIN) |
 | `GET` | `/admin/outbox`, `/admin/outbox/summary`, `/admin/idempotency` | tidak | Inspeksi di `/proof` |
 
 Catatan kontrak yang **wajib** diikuti:
@@ -337,5 +353,5 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - Multi-role / RBAC (role hanya ditampilkan, tidak dipakai untuk gating UI).
 - Theme toggle (semua halaman terang).
 - i18n multi-bahasa (copy UI: Bahasa Indonesia).
-- Modul di luar kiosk & audit: payment proof, user management.
+- Modul di luar kiosk & audit: payment proof.
   Endpoint tersebut ada di backend tetapi tidak dipakai di dashboard ini.

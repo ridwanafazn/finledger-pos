@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { AdminPage } from "@/components/layout/admin-page";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useIsAdmin } from "@/hooks/use-session";
 import { toApiProblem } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { fetchBatches } from "@/lib/settlement";
@@ -16,25 +15,14 @@ import { STATUS } from "./batch-parts";
 import { NewBatch } from "./new-batch";
 
 export function SettlementPage() {
-  const admin = useIsAdmin();
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:pb-12">
-      <h1 className="text-3xl font-bold tracking-tight">Pencairan ke toko</h1>
-      <p className="mt-1.5 max-w-prose text-ink-700">
-        Hasil penjualan toko dikumpulkan per periode, dikurangi pengembalian dan
-        fee, lalu dibayar sekali.
-      </p>
-      {admin === false ? (
-        <div className="mt-6 max-w-lg rounded-md bg-surface-muted px-5 py-7">
-          <p className="text-lg font-bold">Halaman ini khusus admin</p>
-          <p className="mt-1">Masuk dengan akun Admin untuk membukanya.</p>
-          <Button asChild className="mt-4">
-            <Link href="/akun">Buka halaman akun</Link>
-          </Button>
-        </div>
-      ) : null}
-      {admin ? <Settlements /> : null}
-    </div>
+    <AdminPage
+      title="Pencairan ke toko"
+      intro="Hasil penjualan toko dikumpulkan per periode, dikurangi pengembalian dan fee, lalu dibayar sekali."
+      className="max-w-7xl"
+    >
+      <Settlements />
+    </AdminPage>
   );
 }
 

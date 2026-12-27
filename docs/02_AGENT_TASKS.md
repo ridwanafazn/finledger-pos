@@ -164,6 +164,7 @@ Aturan tetap:
 - [x] Sesi diperpanjang dengan refresh token (§9.4).
 - [x] Logo, ikon, dan foto produk asli.
 - [x] Logo dua keping dengan splash, layar daftar akun, dan layar pencairan ke toko.
+- [x] Layar admin untuk pengembalian dan pengguna.
 
 Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
 

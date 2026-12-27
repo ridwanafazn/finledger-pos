@@ -1,0 +1,74 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it } from "vitest";
+import { FakeBackend } from "@/test/backend";
+import { UsersPage } from "./users-page";
+
+let backend: FakeBackend;
+
+beforeEach(() => {
+  backend = new FakeBackend().install();
+});
+
+function openAsAdmin() {
+  backend.asAdmin();
+  render(<UsersPage />);
+}
+const click = async (name: string | RegExp) =>
+  userEvent.click(await screen.findByRole("button", { name }));
+
+async function fillNewUser(username: string) {
+  openAsAdmin();
+  await click("Tambah pengguna");
+  await userEvent.type(screen.getByLabelText("Username"), username);
+  await userEvent.type(screen.getByLabelText("Password"), "rahasia123");
+  await click("Buat akun");
+}
+
+it("is closed to everyone but admins", () => {
+  render(<UsersPage />);
+  expect(screen.getByText("Halaman ini khusus admin")).toBeVisible();
+  expect(backend.count("/users")).toBe(0);
+});
+
+it("disables an account after a confirmation, and enables it again", async () => {
+  openAsAdmin();
+  await click(/^sari/);
+  await click("Nonaktifkan akun");
+  expect(backend.users[1].enabled).toBe(true);
+  await click("Ya, nonaktifkan");
+  expect(await screen.findByRole("button", { name: "Aktifkan akun" })).toBeVisible();
+  await click("Aktifkan akun");
+  expect(await screen.findByRole("button", { name: "Nonaktifkan akun" })).toBeVisible();
+});
+
+it("checks the account when the answer is lost", async () => {
+  openAsAdmin();
+  await click(/^sari/);
+  await click("Nonaktifkan akun");
+  backend.failNext("/status", "lose-answer");
+  await click("Ya, nonaktifkan");
+  expect(await screen.findByRole("button", { name: "Aktifkan akun" })).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("does not offer to disable your own account", async () => {
+  openAsAdmin();
+  await click(/^admin/);
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText(/Ini akun Anda sendiri/)).toBeVisible();
+  expect(dialog.queryByRole("button", { name: "Nonaktifkan akun" })).toBeNull();
+});
+
+it("creates an account and shows it in the list", async () => {
+  await fillNewUser("budi");
+  expect(await screen.findByText(/Akun budi sudah dibuat/)).toBeVisible();
+  expect(await screen.findByRole("button", { name: /^budi/ })).toBeVisible();
+  expect(backend.users[0].roles).toEqual(["CUSTOMER"]);
+});
+
+it("points at the username when it is taken", async () => {
+  await fillNewUser("sari");
+  expect(await screen.findByText(/sudah dipakai atau sudah punya dompet/)).toBeVisible();
+  expect(screen.getByLabelText("Username")).toHaveFocus();
+});

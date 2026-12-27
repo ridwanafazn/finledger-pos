@@ -8,6 +8,8 @@ import {
   LogOut,
   ReceiptText,
   ShieldCheck,
+  Undo2,
+  UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +17,7 @@ import { useProfile } from "@/hooks/use-profile";
 import { useIsAdmin, useUsername } from "@/hooks/use-session";
 import { endSession } from "@/lib/api";
 import { clearCart } from "@/lib/cart";
+import { roleNames } from "@/lib/users";
 
 const LINKS = [
   {
@@ -31,18 +34,32 @@ const LINKS = [
   },
 ];
 
-const ADMIN_LINK = {
-  href: "/settlement",
-  icon: Landmark,
-  title: "Pencairan ke toko",
-  detail: "Hitung hasil penjualan toko per periode, lalu bayar",
-};
+const ADMIN_LINKS = [
+  {
+    href: "/pengembalian",
+    icon: Undo2,
+    title: "Pengembalian",
+    detail: "Kembalikan uang dan poin dari satu belanja",
+  },
+  {
+    href: "/settlement",
+    icon: Landmark,
+    title: "Pencairan ke toko",
+    detail: "Hitung hasil penjualan toko per periode, lalu bayar",
+  },
+  {
+    href: "/pengguna",
+    icon: UsersRound,
+    title: "Pengguna",
+    detail: "Tambah akun, aktifkan, atau nonaktifkan",
+  },
+];
 
 export function AccountPanel() {
   const router = useRouter();
   const username = useUsername();
   const { profile, loading } = useProfile();
-  const links = useIsAdmin() ? [...LINKS, ADMIN_LINK] : LINKS;
+  const links = useIsAdmin() ? [...LINKS, ...ADMIN_LINKS] : LINKS;
 
   function handleLogout() {
     endSession();
@@ -58,7 +75,7 @@ export function AccountPanel() {
         {[
           ["Nama", profile?.fullName || username],
           ["Email", profile?.email],
-          ["Peran", profile?.roles.join(", ")],
+          ["Peran", profile && roleNames(profile.roles)],
         ].map(([label, value]) => (
           <div
             key={label}
