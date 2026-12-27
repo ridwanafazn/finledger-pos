@@ -1,3 +1,4 @@
+import type { AxiosAdapter } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, endSession, UNAUTHORIZED_EVENT } from "@/lib/api";
 import { getAccessToken, getRefreshToken, hasSession } from "@/lib/auth";
@@ -62,6 +63,34 @@ describe("an expired access token", () => {
     expect(hasSession()).toBe(true);
     expect((await accounts()).status).toBe(200);
   });
+
+  it("keeps the session when renewals are rate limited", async () => {
+    backend.expireAccessToken();
+    backend.failNext("/auth/refresh", { status: 429 });
+    await expect(accounts()).rejects.toMatchObject({ problem: { status: 429 } });
+    expect(hasSession()).toBe(true);
+  });
+
+  it.each(["answered", "refused"])(
+    "does not bring the session back after signing out (%s)",
+    async (result) => {
+      backend.expireAccessToken();
+      if (result === "refused") backend.failNext("/auth/refresh", { status: 401 });
+      const send = api.defaults.adapter as AxiosAdapter;
+      api.defaults.adapter = (config) => {
+        const answer = send(config);
+        if (config.url === "/auth/refresh") endSession();
+        return answer;
+      };
+      await expect(accounts()).rejects.toMatchObject({ problem: { status: 401 } });
+      expect(hasSession()).toBe(false);
+      expect(getRefreshToken()).toBeNull();
+      // The token issued too late is revoked as well.
+      await vi.waitFor(() =>
+        expect(backend.count("/auth/logout")).toBe(result === "answered" ? 2 : 1),
+      );
+    },
+  );
 
   it("does not loop when the renewed token is refused as well", async () => {
     backend.failNext("/ledger/accounts", { status: 401 });

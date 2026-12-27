@@ -117,6 +117,12 @@ function exclusive<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Signed out, or signed in as someone else, while the renewal was running. */
+const SESSION_CHANGED: ApiProblem = {
+  status: 401,
+  title: "Sesi sudah berakhir",
+};
+
 /**
  * Trades the refresh token for a new session. Each token works once, so callers
  * queue up and reuse a session that was renewed while they waited. Returns the
@@ -137,13 +143,16 @@ function renewSession(
         { refreshToken },
         { skipErrorToast: true, skipAuthRedirect: true, timeout: 20_000 },
       );
+      if (getRefreshToken() !== refreshToken) {
+        revoke(data.refreshToken);
+        return SESSION_CHANGED;
+      }
       setSession(data);
       return "renewed";
     } catch (caught) {
+      if (getRefreshToken() !== refreshToken) return SESSION_CHANGED;
       const problem = toApiProblem(caught);
-      return problem.status >= 400 && problem.status < 500
-        ? "expired"
-        : problem;
+      return [400, 401].includes(problem.status) ? "expired" : problem;
     }
   });
 }
@@ -152,7 +161,10 @@ function renewSession(
 export function endSession(): void {
   const refreshToken = getRefreshToken();
   clearSession();
-  if (!refreshToken) return;
+  if (refreshToken) revoke(refreshToken);
+}
+
+function revoke(refreshToken: string): void {
   api
     .post(
       "/auth/logout",

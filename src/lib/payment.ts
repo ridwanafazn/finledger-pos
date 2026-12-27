@@ -19,8 +19,9 @@ import type {
 export interface OpenPayment {
   request: CheckoutRequest;
   items: Array<{ productId: string; qty: number }>;
-  /** First and last attempt, epoch milliseconds. */
+  /** Start of the first attempt, epoch milliseconds. */
   startedAt: number;
+  /** Last moment a request may still have been under way. */
   sentAt: number;
 }
 
@@ -91,10 +92,12 @@ async function send(
   next: Exclude<Phase, "idle">,
 ): Promise<PaymentOutcome> {
   const slot = storageKey();
-  window.localStorage.setItem(
-    slot,
-    JSON.stringify({ ...payment, sentAt: Date.now() }),
-  );
+  const save = () =>
+    window.localStorage.setItem(
+      slot,
+      JSON.stringify({ ...payment, sentAt: Date.now() }),
+    );
+  save();
   setPhase(next);
 
   try {
@@ -111,6 +114,11 @@ async function send(
   } catch (caught) {
     const problem = toApiProblem(caught);
     if (isInconclusive(problem, next === "checking")) {
+      // An attempt can last minutes, and the backend may outlive our timeout.
+      const stored = parse(window.localStorage.getItem(slot));
+      if (stored?.request.idempotencyKey === payment.request.idempotencyKey) {
+        save();
+      }
       return {
         kind: "unknown",
         message:

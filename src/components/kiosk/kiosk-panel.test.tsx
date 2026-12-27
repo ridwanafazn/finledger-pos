@@ -1,7 +1,9 @@
+import type { AxiosAdapter } from "axios";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WalletProvider } from "@/components/providers/wallet-provider";
+import { api } from "@/lib/api";
 import { clearCart } from "@/lib/cart";
 import { PRODUCTS } from "@/lib/catalog";
 import { FakeBackend } from "@/test/backend";
@@ -168,6 +170,17 @@ describe("cancelling an uncertain payment", () => {
     await user.click(button(/Batalkan/));
     expect(await cart().findByText(/mungkin masih diproses/)).toBeVisible();
     expect(localStorage.getItem(OPEN_KEY)).not.toBeNull();
+  });
+
+  it("counts the wait from the end of a slow attempt", async () => {
+    const send = api.defaults.adapter as AxiosAdapter;
+    api.defaults.adapter = (config) => {
+      if (config.url === "/ledger/checkout") age(130_000);
+      return send(config);
+    };
+    await interrupt("unreachable");
+    await user.click(button(/Batalkan/));
+    expect(await cart().findByText(/mungkin masih diproses/)).toBeVisible();
   });
 
   it("frees the cart when no payment was recorded", async () => {

@@ -129,8 +129,8 @@ Only these endpoints are used. Anything else is out of scope.
 | `GET` | `/admin/outbox/summary` | no |
 | `GET` | `/admin/idempotency?key=` | no |
 
-Every `POST`/`PATCH` carries a fresh `X-Idempotency-Key` UUID, generated once per business
-action — never per HTTP attempt.
+Every `POST`/`PATCH` carries an `X-Idempotency-Key` UUID, generated once per business action,
+never per HTTP attempt. A payment that got no answer is resent with its original key.
 
 ### CORS and the proxy
 
