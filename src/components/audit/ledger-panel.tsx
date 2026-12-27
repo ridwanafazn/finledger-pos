@@ -3,7 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import {
+  ChevronDown,
+  Coins,
+  Landmark,
+  ShoppingBasket,
+  Ticket,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import { JournalPanel } from "@/components/journal/journal-panel";
 import { useWalletContext } from "@/components/providers/wallet-provider";
 import { Button } from "@/components/ui/button";
@@ -17,7 +25,15 @@ import {
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { TRANSACTION_TITLE } from "@/lib/journal";
 import { cn } from "@/lib/utils";
-import type { TransactionSummaryResponse } from "@/types/api";
+import type { ReferenceType, TransactionSummaryResponse } from "@/types/api";
+
+const TYPE_ICON: Record<ReferenceType, LucideIcon> = {
+  PAYMENT: ShoppingBasket,
+  REWARD: Coins,
+  REDEMPTION: Ticket,
+  REFUND: Undo2,
+  SETTLEMENT: Landmark,
+};
 
 /** The summary has no currency; only these types always use a single unit. */
 function amountLabel(item: TransactionSummaryResponse): string | null {
@@ -125,6 +141,7 @@ export function LedgerPanel() {
             <ul className="border-t border-border">
               {rows.map((item) => {
                 const open = item.id === openId;
+                const Icon = TYPE_ICON[item.referenceType] ?? ShoppingBasket;
                 return (
                   <li key={item.id} className="border-b border-border">
                     <button
@@ -137,7 +154,8 @@ export function LedgerPanel() {
                         item.id === shown?.id && "lg:bg-label",
                       )}
                     >
-                      <span className="min-w-0">
+                      <Icon aria-hidden="true" className="size-6 shrink-0" />
+                      <span className="min-w-0 flex-1">
                         <span className="block font-semibold">
                           {TRANSACTION_TITLE[item.referenceType] ??
                             item.referenceType}

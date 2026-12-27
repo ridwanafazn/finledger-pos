@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { CircleCheck, Coins } from "lucide-react";
 import { JournalPanel } from "@/components/journal/journal-panel";
 import { Button } from "@/components/ui/button";
 import { formatMoney, formatNumber } from "@/lib/format";
@@ -45,15 +46,19 @@ export function Receipt({
         <p
           ref={heading}
           tabIndex={-1}
-          className="mb-4 text-lg font-bold leading-snug outline-none"
+          className="mb-4 flex items-center gap-2.5 text-lg font-bold leading-snug outline-none"
         >
-          Pembayaran {formatMoney(result.totalAmount, "IDR")} berhasil
+          <CircleCheck aria-hidden="true" className="size-6 shrink-0 text-ok" />
+          <span>
+            Pembayaran {formatMoney(result.totalAmount, "IDR")} berhasil
+          </span>
         </p>
         <JournalPanel transactionId={result.transactionId} />
         <p
           role="status"
-          className="mt-3 rounded-md border border-border px-3.5 py-3 text-sm"
+          className="mt-3 flex items-center gap-2.5 rounded-md border border-border px-3.5 py-3 text-sm"
         >
+          <Coins aria-hidden="true" className="size-5 shrink-0 text-poin" />
           {pointsMessage(points, result.pointsEarned ?? 0)}
         </p>
       </div>

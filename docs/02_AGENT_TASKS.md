@@ -162,15 +162,16 @@ Aturan tetap:
 - [x] Test otomatis frontend (Vitest) dan CI (`.github/workflows/ci.yml`).
 - [x] Pembayaran tanpa jawaban dikirim ulang dengan key yang sama, jadi tidak tertagih dua kali (§10.2).
 - [x] Sesi diperpanjang dengan refresh token (§9.4).
+- [x] Logo, ikon, dan foto produk asli.
 
 Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
 
 | Ukuran | Kiosk sebelum | Kiosk sesudah | Login sebelum | Login sesudah |
 |---|---|---|---|---|
-| LCP | 2,42 s | 0,74 s | 1,1 s | 0,71 s |
-| CLS | 0,025 | 0,002 | 0 | 0 |
-| TBT | 118 ms | 0 ms | 49 ms | 29 ms |
-| JavaScript | 251 KB | 208 KB | 183 KB | 205 KB |
+| LCP | 2,42 s | 0,82 s | 1,1 s | 0,72 s |
+| CLS | 0,025 | 0,01 | 0 | 0 |
+| TBT | 118 ms | 59 ms | 49 ms | 38 ms |
+| JavaScript | 251 KB | 218 KB | 183 KB | 221 KB |
 | Font | 27 KB | 88 KB | 27 KB | 88 KB |
 
 axe-core (WCAG 2.2 AA): tidak ada temuan di semua halaman pada 390px dan 1440px.

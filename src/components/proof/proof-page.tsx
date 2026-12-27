@@ -1,16 +1,27 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Activity, Repeat, Scale, UsersRound } from "lucide-react";
 import { ConcurrencyLab } from "./concurrency-lab";
 import { IdempotencyLab } from "./idempotency-lab";
 import { IntegrityLab } from "./integrity-lab";
 import { SystemPulse } from "./system-pulse";
 
 const TABS = [
-  { id: "idempotency", label: "Idempotency", Panel: IdempotencyLab },
-  { id: "concurrency", label: "Konkurensi", Panel: ConcurrencyLab },
-  { id: "integrity", label: "Integritas", Panel: IntegrityLab },
-  { id: "system", label: "Sistem", Panel: SystemPulse },
+  {
+    id: "idempotency",
+    label: "Idempotency",
+    icon: Repeat,
+    Panel: IdempotencyLab,
+  },
+  {
+    id: "concurrency",
+    label: "Konkurensi",
+    icon: UsersRound,
+    Panel: ConcurrencyLab,
+  },
+  { id: "integrity", label: "Integritas", icon: Scale, Panel: IntegrityLab },
+  { id: "system", label: "Sistem", icon: Activity, Panel: SystemPulse },
 ];
 
 export function ProofPage() {
@@ -59,8 +70,9 @@ export function ProofPage() {
             aria-controls="proof-panel"
             tabIndex={position === index ? 0 : -1}
             onClick={() => setIndex(position)}
-            className="min-h-11 rounded-md border border-control px-3 text-sm font-bold transition-colors duration-150 hover:border-ink-900 aria-selected:border-ink-900 aria-selected:bg-ink-900 aria-selected:text-white"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-control px-3 text-sm font-bold transition-colors duration-150 hover:border-ink-900 aria-selected:border-ink-900 aria-selected:bg-ink-900 aria-selected:text-white"
           >
+            <tab.icon aria-hidden="true" className="size-4.5" />
             {tab.label}
           </button>
         ))}

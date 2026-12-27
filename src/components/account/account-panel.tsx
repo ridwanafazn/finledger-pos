@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, LogOut, ReceiptText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfile } from "@/hooks/use-profile";
@@ -13,11 +13,13 @@ import { clearCart } from "@/lib/cart";
 const LINKS = [
   {
     href: "/ledger",
+    icon: ReceiptText,
     title: "Riwayat transaksi",
     detail: "Lihat jurnal dua sisi dari setiap transaksi",
   },
   {
     href: "/proof",
+    icon: ShieldCheck,
     title: "Pusat bukti",
     detail: "Uji idempotency, konkurensi, dan integritas backend",
   },
@@ -50,7 +52,11 @@ export function AccountPanel() {
           >
             <dt className="text-ink-500">{label}</dt>
             <dd className="min-w-0 break-words font-semibold">
-              {loading ? <Skeleton className="h-5 w-32" /> : value || "Belum diisi"}
+              {loading ? (
+                <Skeleton className="h-5 w-32" />
+              ) : (
+                value || "Belum diisi"
+              )}
             </dd>
           </div>
         ))}
@@ -63,7 +69,8 @@ export function AccountPanel() {
               href={link.href}
               className="flex min-h-18 items-center justify-between gap-4 px-3 py-3 transition-colors duration-150 hover:bg-label"
             >
-              <span>
+              <link.icon aria-hidden="true" className="size-6 shrink-0" />
+              <span className="flex-1">
                 <span className="block font-bold">{link.title}</span>
                 <span className="block text-sm">{link.detail}</span>
               </span>
@@ -74,6 +81,7 @@ export function AccountPanel() {
       </ul>
 
       <Button variant="outline" className="mt-8" onClick={handleLogout}>
+        <LogOut aria-hidden="true" className="size-4.5" />
         Keluar dari akun
       </Button>
     </div>

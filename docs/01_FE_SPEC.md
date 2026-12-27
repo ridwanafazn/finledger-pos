@@ -65,7 +65,9 @@ Aturan:
 
 - Radius 4px untuk kontrol dan 8px untuk panel. Tanpa shadow dan tanpa glass.
 - Kartu hanya untuk label produk, panel keranjang, dan panel jurnal. Daftar lain memakai garis pemisah.
-- Ikon `lucide-react` hanya bila membantu mengenali aksi.
+- Logo: label rak bersudut potong dengan huruf Z dari dua palang sama panjang, debit dan kredit (`brand-mark.tsx`, `icon.svg`).
+- Ikon `lucide-react` di navigasi, kategori, saldo, jenis transaksi, dan tab bukti. Selalu ditemani teks.
+- Foto produk asli dimuat lewat URL dengan `next/image`; bila gagal, tampil ikon. Sumber dan lisensi ada di `README.md`.
 - Target sentuh minimal 44px.
 
 ---
@@ -110,7 +112,7 @@ navigasi Belanja / Riwayat / Akun, dan satu `WalletProvider`.
 ### 8.1 Belanja `/`
 
 1. **Pencarian dan kategori**, menempel di atas saat digulir.
-2. **Rak**: grid label harga dari katalog statis. Seluruh label adalah tombol tambah.
+2. **Rak**: grid foto dan label harga dari katalog statis. Seluruh label adalah tombol tambah.
 3. **Tukar A-Poin**: voucher aktif; tidak ditampilkan bila kosong.
 4. **Keranjang dan checkout**: isi keranjang bertahan saat berpindah halaman, tetapi hilang saat reload.
 5. **Struk**: jurnal asli dari `GET /ledger/transactions/{id}` dan status poin.
@@ -159,7 +161,9 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 
 | Method | Path | Idempotency Key | Fungsi |
 |---|---|---|---|
-| `POST` | `/auth/login` | header | Tukar username/password → access + refresh token |
+| `POST` | `/auth/login` | tidak | Tukar username/password → access + refresh token |
+| `POST` | `/auth/refresh` | tidak | Perpanjang sesi (§9.4) |
+| `POST` | `/auth/logout` | tidak | Cabut refresh token |
 | `GET` | `/auth/me` | tidak | Profil user aktif |
 | `GET` | `/ledger/accounts` | tidak | Daftar akun (paginated, `page`/`size`/`sort`) |
 | `POST` | `/ledger/accounts` | **header** | Buat akun |
@@ -170,6 +174,9 @@ Token disimpan di `localStorage` dan dipasang oleh request interceptor.
 | `GET` | `/ledger/transactions/{id}` | tidak | Jurnal lengkap, kedua sisi |
 | `GET` | `/vouchers` | tidak | Daftar voucher (`activeOnly`, `status`) |
 | `POST` | `/vouchers/{voucherId}/redeem` | **header** | Redeem voucher atomik (kuota + poin) |
+| `POST` | `/vouchers`, `PATCH /vouchers/{id}/status` | **header** | Voucher uji untuk `/proof` |
+| `POST` / `GET` | `/reconciliation/runs` | header untuk `POST` | Rekonsiliasi di `/proof` |
+| `GET` | `/admin/outbox`, `/admin/outbox/summary`, `/admin/idempotency` | tidak | Inspeksi di `/proof` |
 
 Catatan kontrak yang **wajib** diikuti:
 
@@ -313,5 +320,5 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - Multi-role / RBAC (role hanya ditampilkan, tidak dipakai untuk gating UI).
 - Theme toggle (semua halaman terang).
 - i18n multi-bahasa (copy UI: Bahasa Indonesia).
-- Modul di luar kiosk & audit: settlement, reconciliation, payment proof, user management.
+- Modul di luar kiosk & audit: settlement, payment proof, user management.
   Endpoint tersebut ada di backend tetapi tidak dipakai di dashboard ini.

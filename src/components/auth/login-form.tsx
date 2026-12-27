@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Eye, EyeOff } from "lucide-react";
+import {
+  ChevronRight,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  ShoppingBasket,
+  Store,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +18,12 @@ import { ApiProblemError, api } from "@/lib/api";
 import { hasSession, setSession } from "@/lib/auth";
 import { DEMO_ACCOUNTS, SHOW_DEMO_ACCOUNTS } from "@/lib/demo-accounts";
 import type { AuthLoginResponse } from "@/types/api";
+
+const ROLE_ICON = {
+  CUSTOMER: ShoppingBasket,
+  MERCHANT: Store,
+  ADMIN: ShieldCheck,
+};
 
 export function LoginForm() {
   const router = useRouter();
@@ -70,28 +83,35 @@ export function LoginForm() {
             Coba dengan akun demo
           </h2>
           <ul className="mt-2.5 grid gap-2">
-            {DEMO_ACCOUNTS.map((account) => (
-              <li key={account.username}>
-                <button
-                  type="button"
-                  aria-busy={pending === account.username}
-                  onClick={() =>
-                    void signIn(account.username, account.password)
-                  }
-                  className="flex min-h-16 w-full items-center justify-between gap-3 rounded-md border border-control px-4 py-2.5 text-left transition-colors duration-150 hover:border-ink-900 hover:bg-label"
-                >
-                  <span>
-                    <span className="block font-bold">{account.title}</span>
-                    <span className="block text-sm">
-                      {pending === account.username
-                        ? "Sedang masuk"
-                        : account.description}
+            {DEMO_ACCOUNTS.map((account) => {
+              const Icon = ROLE_ICON[account.role];
+              return (
+                <li key={account.username}>
+                  <button
+                    type="button"
+                    aria-busy={pending === account.username}
+                    onClick={() =>
+                      void signIn(account.username, account.password)
+                    }
+                    className="flex min-h-16 w-full items-center justify-between gap-3 rounded-md border border-control px-4 py-2.5 text-left transition-colors duration-150 hover:border-ink-900 hover:bg-label"
+                  >
+                    <Icon aria-hidden="true" className="size-6 shrink-0" />
+                    <span className="flex-1">
+                      <span className="block font-bold">{account.title}</span>
+                      <span className="block text-sm">
+                        {pending === account.username
+                          ? "Sedang masuk"
+                          : account.description}
+                      </span>
                     </span>
-                  </span>
-                  <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
-                </button>
-              </li>
-            ))}
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="size-5 shrink-0"
+                    />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}

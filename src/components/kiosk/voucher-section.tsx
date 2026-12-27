@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { useWalletContext } from "@/components/providers/wallet-provider";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,8 @@ export function VoucherSection() {
               key={voucher.id}
               className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border py-3"
             >
-              <div className="min-w-0">
+              <Ticket aria-hidden="true" className="size-7 shrink-0" />
+              <div className="min-w-0 flex-1">
                 <p className="font-semibold">{voucher.name}</p>
                 <p className="text-sm text-ink-500">
                   {formatMoney(voucher.pointsCost, "A_POIN")}, sisa{" "}

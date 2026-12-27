@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, ShoppingBasket } from "lucide-react";
 import { useWalletContext } from "@/components/providers/wallet-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { newIdempotencyKey } from "@/lib/idempotency";
 import { pay, useOpenPayment, type PaymentOutcome } from "@/lib/payment";
 import { cn } from "@/lib/utils";
 import type { CheckoutRequest } from "@/types/api";
+import { ProductPhoto } from "./product-photo";
 
 /** Mirrors the backend rule: 1 point per Rp1.000 paid with IDR. */
 const IDR_PER_POINT = 1_000;
@@ -116,8 +117,9 @@ export function Checkout({
     return (
       <div className="grid gap-3 px-5 pb-6">
         {notice ? <Notice tone="danger">{notice}</Notice> : null}
-        <p className="text-ink-700">
-          Belum ada barang. Tekan label harga untuk menambahkannya.
+        <p className="flex items-center gap-3.5 text-ink-700">
+          <ShoppingBasket aria-hidden="true" className="size-9 shrink-0" />
+          Belum ada barang. Tekan produk untuk menambahkannya.
         </p>
       </div>
     );
@@ -139,6 +141,11 @@ export function Checkout({
               key={product.id}
               className="flex items-center gap-2 border-b border-border py-2.5"
             >
+              <ProductPhoto
+                product={product}
+                sizes="48px"
+                className="mr-1 size-12 rounded-md"
+              />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold leading-tight">
                   {product.name}
@@ -151,7 +158,9 @@ export function Checkout({
                 type="button"
                 onClick={() => changeQty(product.id, -1)}
                 aria-label={
-                  qty === 1 ? `Hapus ${product.name}` : `Kurangi ${product.name}`
+                  qty === 1
+                    ? `Hapus ${product.name}`
+                    : `Kurangi ${product.name}`
                 }
                 className="grid size-11 place-items-center rounded-md border border-control transition-colors duration-150 hover:border-ink-900 hover:bg-surface-muted"
               >

@@ -41,7 +41,7 @@ export function SystemPulse() {
               value={`${metrics.checkout.avgMs.toFixed(0)} ms`}
             />
             <StatBox
-              label="Maksimum checkout"
+              label="Checkout terlama baru-baru ini"
               value={
                 metrics.checkout.maxSeconds > 0
                   ? `${(metrics.checkout.maxSeconds * 1000).toFixed(0)} ms`

@@ -34,12 +34,14 @@ concurrency, idempotency and reconciliation checks against the live backend.
 
 - Next.js, React, Tailwind. Interface copy is Indonesian. Light theme only.
 - 1 A-Poin per Rp1.000 paid with IDR, credited asynchronously, revoked on refund.
-- Ten static demo products; the backend has no product endpoint and there are no product photos.
+- Ten static demo products; the backend has no product endpoint. Photos are real and load by URL;
+  credits are in README.md.
 - No discounts, delivery, registration screen or settlement screen exist.
 
 ## Brand Commitments
 
 - Name: zLedger. Loyalty currency: A-Poin.
+- Logo: a shelf tag whose Z is two equal bars, debit and credit. Never ship a screen without logo, icons or photos.
 - Must not look like a generic AI-generated interface (owner's explicit request).
 
 ## Evidence on Hand

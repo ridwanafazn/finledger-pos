@@ -1,7 +1,18 @@
 "use client";
 
 import { useDeferredValue, useState } from "react";
-import { Search } from "lucide-react";
+import {
+  Cookie,
+  CupSoda,
+  LayoutGrid,
+  Plus,
+  Search,
+  ShoppingBasket,
+  SoapDispenserDroplet,
+  Soup,
+  Wheat,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { addToCart, useCart } from "@/lib/cart";
@@ -12,6 +23,16 @@ import {
   type ProductCategory,
 } from "@/lib/catalog";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { ProductPhoto } from "./product-photo";
+
+const CATEGORY_ICON: Record<ProductCategory | "Semua", LucideIcon> = {
+  Semua: LayoutGrid,
+  Sembako: Wheat,
+  Minuman: CupSoda,
+  Makanan: Soup,
+  Snack: Cookie,
+  Perawatan: SoapDispenserDroplet,
+};
 
 /** Shelf price: the thousands are what a shopper reads first. */
 function ShelfPrice({ price }: { price: number }) {
@@ -33,7 +54,15 @@ function ShelfPrice({ price }: { price: number }) {
   );
 }
 
-function ShelfLabel({ product, qty }: { product: Product; qty: number }) {
+function ShelfLabel({
+  product,
+  qty,
+  eager,
+}: {
+  product: Product;
+  qty: number;
+  eager: boolean;
+}) {
   return (
     <li className="flex">
       <button
@@ -41,7 +70,13 @@ function ShelfLabel({ product, qty }: { product: Product; qty: number }) {
         onClick={() => addToCart(product)}
         className="group relative flex w-full flex-col overflow-hidden rounded-md border border-border bg-surface text-left transition-[border-color,transform] duration-150 hover:border-ink-900 active:scale-[0.98]"
       >
-        <span className="px-3 pt-2.5 text-sm font-semibold leading-tight">
+        <ProductPhoto
+          product={product}
+          eager={eager}
+          sizes="(min-width: 1280px) 210px, (min-width: 640px) 33vw, 50vw"
+          className="aspect-square w-full"
+        />
+        <span className="border-t border-border px-3 pt-2.5 text-sm font-semibold leading-tight">
           {product.name}
         </span>
         <span className="px-3 pb-2.5 pt-0.5 text-xs text-ink-500">
@@ -49,8 +84,13 @@ function ShelfLabel({ product, qty }: { product: Product; qty: number }) {
         </span>
         <ShelfPrice price={product.price} />
         <span className="sr-only">{formatMoney(product.price, "IDR")}</span>
-        <span className="px-3 py-2.5 text-sm font-bold">
+        <span className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-bold">
           {qty ? `${qty} di keranjang` : "Tambah"}
+          {qty ? (
+            <ShoppingBasket aria-hidden="true" className="size-5" />
+          ) : (
+            <Plus aria-hidden="true" className="size-5" />
+          )}
         </span>
       </button>
     </li>
@@ -95,17 +135,21 @@ export function ProductGrid() {
           aria-label="Kategori"
           className="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6"
         >
-          {CATEGORIES.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setCategory(item)}
-              aria-pressed={category === item}
-              className="min-h-11 shrink-0 rounded-md border border-control bg-surface px-3.5 text-sm font-semibold transition-colors duration-150 hover:border-ink-900 aria-pressed:border-ink-900 aria-pressed:bg-ink-900 aria-pressed:text-white"
-            >
-              {item}
-            </button>
-          ))}
+          {CATEGORIES.map((item) => {
+            const Icon = CATEGORY_ICON[item];
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setCategory(item)}
+                aria-pressed={category === item}
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-control bg-surface px-3.5 text-sm font-semibold transition-colors duration-150 hover:border-ink-900 aria-pressed:border-ink-900 aria-pressed:bg-ink-900 aria-pressed:text-white"
+              >
+                <Icon aria-hidden="true" className="size-4.5" />
+                {item}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -115,7 +159,9 @@ export function ProductGrid() {
       {products.length === 0 ? (
         <div className="rounded-md bg-surface-muted px-5 py-8">
           <p className="text-lg font-bold">Produk tidak ditemukan</p>
-          <p className="mt-1">Coba kata yang lebih pendek atau lihat semua rak.</p>
+          <p className="mt-1">
+            Coba kata yang lebih pendek atau lihat semua rak.
+          </p>
           <Button
             variant="outline"
             className="mt-4"
@@ -129,10 +175,11 @@ export function ProductGrid() {
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
-          {products.map((product) => (
+          {products.map((product, index) => (
             <ShelfLabel
               key={product.id}
               product={product}
+              eager={index < 4}
               qty={qty.get(product.id) ?? 0}
             />
           ))}

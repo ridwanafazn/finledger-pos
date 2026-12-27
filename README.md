@@ -114,7 +114,9 @@ Only these endpoints are used. Anything else is out of scope.
 
 | Method | Path | Idempotency Key |
 |---|---|---|
-| `POST` | `/auth/login` | header |
+| `POST` | `/auth/login` | no |
+| `POST` | `/auth/refresh` | no |
+| `POST` | `/auth/logout` | no |
 | `GET` | `/auth/me` | no |
 | `GET` | `/ledger/accounts` | no |
 | `POST` | `/ledger/accounts` | header |
@@ -125,6 +127,10 @@ Only these endpoints are used. Anything else is out of scope.
 | `GET` | `/ledger/transactions/{id}` | no |
 | `GET` | `/vouchers` | no |
 | `POST` | `/vouchers/{voucherId}/redeem` | header |
+| `POST` | `/vouchers` | header |
+| `PATCH` | `/vouchers/{voucherId}/status` | header |
+| `POST` | `/reconciliation/runs` | header |
+| `GET` | `/reconciliation/runs` | no |
 | `GET` | `/admin/outbox` | no |
 | `GET` | `/admin/outbox/summary` | no |
 | `GET` | `/admin/idempotency?key=` | no |
@@ -150,7 +156,22 @@ port. Set `NEXT_PUBLIC_API_DIRECT=true` to bypass the proxy.
 | `npm run typecheck` | Type-check without emitting |
 | `npm test` | Run the automated tests |
 
+## Product Photos
+
+Photos load by URL through `next/image`, which resizes and caches them. The allowed hosts are in
+`next.config.ts`. If a photo fails to load, the card shows an icon instead.
+
+| Product | Source | Licence |
+|---|---|---|
+| Beras Pandan Wangi | [Uncooked ST25 rice on bamboo surface](https://commons.wikimedia.org/wiki/File:Uncooked_ST25_rice_on_bamboo_surface.jpg), VinhNguyen.1257 | CC BY-SA 4.0 |
+| Telur Ayam Negeri | [Brown-eggs](https://commons.wikimedia.org/wiki/File:Brown-eggs.jpg) | Public domain |
+| Packaged food and drinks | [Open Food Facts](https://world.openfoodfacts.org) contributors | CC BY-SA |
+| Lifebuoy, Pepsodent | [Open Beauty Facts](https://world.openbeautyfacts.org) contributors | CC BY-SA |
+
+Brand names and packaging belong to their owners. They appear only as sample goods in this demo,
+and the prices are examples.
+
 ## Documentation
 
 - [`docs/01_FE_SPEC.md`](docs/01_FE_SPEC.md) — design language, responsive rules, API contract.
-- [`docs/02_AGENT_TASKS.md`](docs/02_AGENT_TASKS.md) — six implementation phases.
+- [`docs/02_AGENT_TASKS.md`](docs/02_AGENT_TASKS.md) — implementation phases.
