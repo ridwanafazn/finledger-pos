@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -57,6 +58,10 @@ function Balance({
 function Header({ pathname }: { pathname: string }) {
   const { idr, points, loading } = useWalletContext();
   const fallback = loading ? null : "Belum ada";
+  // The first page has the splash; the mark only moves on later page changes.
+  const [firstPath] = useState(pathname);
+  const [moved, setMoved] = useState(false);
+  if (!moved && pathname !== firstPath) setMoved(true);
 
   return (
     <header className="bg-label">
@@ -66,7 +71,10 @@ function Header({ pathname }: { pathname: string }) {
           aria-label="zLedger, ke halaman belanja"
           className="flex min-h-11 items-center"
         >
-          <BrandMark />
+          <BrandMark
+            key={pathname}
+            logoClassName={moved ? "animate-join" : undefined}
+          />
         </Link>
         <nav
           aria-label="Navigasi utama"

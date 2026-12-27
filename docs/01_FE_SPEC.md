@@ -65,7 +65,8 @@ Aturan:
 
 - Radius 4px untuk kontrol dan 8px untuk panel. Tanpa shadow dan tanpa glass.
 - Kartu hanya untuk label produk, panel keranjang, dan panel jurnal. Daftar lain memakai garis pemisah.
-- Logo: label rak bersudut potong dengan huruf Z dari dua palang sama panjang, debit dan kredit (`brand-mark.tsx`, `icon.svg`).
+- Logo: huruf Z dari satu keping yang dipakai dua kali, keping kedua diputar setengah lingkaran: debit dan kredit yang selalu sama besar (`brand-mark.tsx`, `icon.svg`).
+- Splash: sekitar 1,2 detik, sekali per tab, dari CSS saja (`splash.tsx`). Ketukan atau tombol apa pun mengakhirinya, dan tidak diputar bila pengguna meminta gerak dikurangi. Saat pindah halaman hanya logo di header yang menyatu lagi (260 ms), tanpa menahan halaman.
 - Ikon `lucide-react` di navigasi, kategori, saldo, jenis transaksi, dan tab bukti. Selalu ditemani teks.
 - Foto produk asli dimuat lewat URL dengan `next/image`; bila gagal, tampil ikon. Sumber dan lisensi ada di `README.md`.
 - Target sentuh minimal 44px.

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import { Toaster } from "sonner";
+import { Splash, SplashScript } from "@/components/layout/splash";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -32,14 +33,20 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" className={archivo.variable}>
+    <html lang="id" className={archivo.variable} suppressHydrationWarning>
+      <head>
+        <SplashScript />
+      </head>
       <body className="min-h-dvh">
+        <Splash />
         {children}
         <Toaster
           position="top-center"
           theme="light"
           closeButton
-          toastOptions={{ classNames: { toast: "!rounded-md !text-sm !font-sans" } }}
+          toastOptions={{
+            classNames: { toast: "!rounded-md !text-sm !font-sans" },
+          }}
         />
       </body>
     </html>

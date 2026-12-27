@@ -1,33 +1,55 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The mark: a shelf tag whose Z is two equal bars joined by one stroke, the
- * debit and the credit of a journal. Keep in step with src/app/icon.svg.
+ * The mark: a Z built from one piece used twice, the second turned half a
+ * circle. Debit and credit, always the same size. Keep in step with
+ * src/app/icon.svg.
  */
-export function BrandLogo({ className }: { className?: string }) {
+const TOP = "M10.84 6H43.96L31.86 22.8H17.86L23.12 15.5H4Z";
+const BOTTOM = "M37.16 42H4.04L16.14 25.2H30.14L24.88 32.5H44Z";
+
+/** `bare` leaves out the tile, for the first beat of the splash. */
+export function BrandLogo({
+  bare = false,
+  className,
+}: {
+  bare?: boolean;
+  className?: string;
+}) {
   return (
     <svg
-      viewBox="0 0 48 48"
+      viewBox="-10 -10 68 68"
       aria-hidden="true"
       className={cn("size-9 shrink-0", className)}
     >
+      {bare ? null : (
+        <rect
+          x="-10"
+          y="-10"
+          width="68"
+          height="68"
+          rx="13"
+          className="fill-ink-900"
+        />
+      )}
       <path
-        className="fill-ink-900"
-        d="M6 0h27.5L48 14.5V42a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6Z"
+        data-piece="top"
+        d={TOP}
+        className={bare ? "fill-ink-900" : "fill-label"}
       />
-      <circle cx="37" cy="13.5" r="2.6" className="fill-label" />
       <path
-        className="fill-label"
-        d="M10 12h18v7.2L20.6 32H36v7H10v-7.2L17.4 19H10Z"
+        data-piece="bottom"
+        d={BOTTOM}
+        className={bare ? "fill-ink-900" : "fill-surface"}
       />
     </svg>
   );
 }
 
-export function BrandMark({ className }: { className?: string }) {
+export function BrandMark({ logoClassName }: { logoClassName?: string }) {
   return (
-    <span className={cn("flex items-center gap-2.5", className)}>
-      <BrandLogo />
+    <span className="flex items-center gap-2.5">
+      <BrandLogo className={logoClassName} />
       <span className="text-2xl font-extrabold leading-none tracking-tight [font-stretch:85%]">
         zLedger
       </span>

@@ -41,7 +41,7 @@ concurrency, idempotency and reconciliation checks against the live backend.
 ## Brand Commitments
 
 - Name: zLedger. Loyalty currency: A-Poin.
-- Logo: a shelf tag whose Z is two equal bars, debit and credit. Never ship a screen without logo, icons or photos.
+- Logo: a Z built from one piece used twice, the second turned half a circle: debit and credit, always equal. It comes together in the splash. Never ship a screen without logo, icons or photos.
 - Must not look like a generic AI-generated interface (owner's explicit request).
 
 ## Evidence on Hand
