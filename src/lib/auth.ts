@@ -15,6 +15,11 @@ export function getAccessToken(): string | null {
   return window.localStorage.getItem(ACCESS_TOKEN_KEY);
 }
 
+export function getRefreshToken(): string | null {
+  if (!isBrowser()) return null;
+  return window.localStorage.getItem(REFRESH_TOKEN_KEY);
+}
+
 export function getUsername(): string | null {
   if (!isBrowser()) return null;
   return window.localStorage.getItem(USERNAME_KEY);

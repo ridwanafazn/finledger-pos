@@ -23,12 +23,12 @@ export function formatNumber(amount: number): string {
 }
 
 /** The backend sends UTC without an offset; a bare string would parse as local. */
-function parseUtc(iso: string): Date {
+export function parseBackendDate(iso: string): Date {
   return new Date(/(Z|[+-]\d{2}:\d{2})$/.test(iso) ? iso : `${iso}Z`);
 }
 
 export function formatDateTime(iso: string): string {
-  const date = parseUtc(iso);
+  const date = parseBackendDate(iso);
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("id-ID", {
     dateStyle: "medium",
@@ -37,7 +37,7 @@ export function formatDateTime(iso: string): string {
 }
 
 export function formatTime(iso: string): string {
-  const date = parseUtc(iso);
+  const date = parseBackendDate(iso);
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("id-ID", {
     hour: "2-digit",

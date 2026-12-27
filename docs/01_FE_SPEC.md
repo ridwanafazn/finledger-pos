@@ -184,7 +184,8 @@ Catatan kontrak yang **wajib** diikuti:
 
 - Setiap `POST`/`PATCH` **wajib** mengirim header `X-Idempotency-Key` berisi UUID v4.
 - Generator: `crypto.randomUUID()`.
-- Key dibuat **sekali per aksi bisnis**, bukan per request. Untuk stress test 5x, kelima request memakai key yang sama.
+- Key dibuat **sekali per aksi bisnis**, bukan per request. Pembayaran yang belum jelas hasilnya
+  memakai key lama saat dikirim ulang (§10.2). Untuk stress test 5x, kelima request memakai key yang sama.
 - Key yang sudah terpakai tidak boleh dipakai ulang untuk aksi berbeda.
 
 ### 9.2 Error Handling (RFC 7807)
@@ -207,7 +208,7 @@ Catatan kontrak yang **wajib** diikuti:
 - Pemetaan pesan manusiawi per `errorCode` disimpan di `src/lib/error-copy.ts`.
   **Jangan mengarang kode**; tambahkan entri hanya setelah kode tersebut benar-benar muncul dari backend.
 - Fallback bila body bukan problem+json: `title` = "Terjadi kesalahan", `detail` = pesan jaringan/status.
-- `401` (selain dari `/auth/login`) → hapus sesi dan arahkan ke `/login`.
+- `401` (selain dari `/auth/*`) → perpanjang sesi lalu ulangi request (§9.4). Bila ditolak, hapus sesi dan arahkan ke `/login`.
 - Setiap response membawa `X-Request-ID`; boleh ditampilkan di detail error untuk penelusuran.
 
 ### 9.3 Kontrak Data
@@ -237,6 +238,14 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 `accountType` = `ASSET | LIABILITY | REVENUE | EXPENSE`;
 `status` akun = `ACTIVE | SUSPENDED | CLOSED`.
 
+### 9.4 Perpanjangan Sesi
+
+- Refresh token hanya berlaku sekali, jadi perpanjangan berjalan satu per satu, juga antar-tab
+  (`navigator.locks`). Request lain yang gagal bersamaan memakai sesi baru yang sama.
+- Request diulang satu kali dengan header yang sama, termasuk `X-Idempotency-Key`.
+- Bila backend tidak menjawab saat perpanjangan, sesi tetap disimpan dan error ditampilkan.
+- Keluar memanggil `POST /auth/logout` untuk mencabut refresh token.
+
 ---
 
 ## 10. Spesifikasi Fitur Kunci
@@ -252,8 +261,13 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 - Pilihan A-Poin: Tidak, Separuh, Semua, atau Atur. Batasnya `min(total, saldo poin)`; IDR dihitung otomatis `total - poin`.
 - Payload: `ownerId`, `merchantId`, `totalAmount`, `currency`, `tenders[]`, `idempotencyKey`.
 - `currency` = mata uang tender terbesar; header `X-Idempotency-Key` = `idempotencyKey` body.
-- Setelah sukses: struk dengan jurnal, keranjang kosong, saldo di-refresh.
-- Setelah gagal: sheet tetap terbuka, pesan error inline, key baru dibuat untuk percobaan berikutnya.
+- Setelah sukses: struk dengan jurnal, barang yang dibayar keluar dari keranjang, saldo di-refresh.
+- Setelah ditolak (`4xx`): sheet tetap terbuka, pesan error inline, percobaan berikutnya memakai key baru.
+- Tanpa jawaban pasti (timeout, `5xx`, `IDEMPOTENCY_REJECTED`): panel "Pembayaran belum pasti" menggantikan
+  keranjang. Request disimpan di `localStorage` sebelum dikirim, jadi tetap ada setelah halaman dimuat ulang.
+  - **Selesaikan pembayaran** mengirim ulang request dan key yang sama. Backend menagih satu key paling banyak sekali.
+  - **Batalkan pembayaran** baru bisa dua menit setelah percobaan terakhir, dan hanya bila key tidak ada di ledger.
+  - Selama panel ini terbuka, pembayaran baru tidak bisa dimulai.
 
 > Catatan backend: setiap mata uang di `tenders[]` didebit dari akunnya masing-masing dan
 > dikreditkan ke akun merchant dengan mata uang yang sama, dalam satu transaksi.
@@ -261,7 +275,7 @@ Enum: `currency` = `IDR | A_POIN`; `entryType` = `DEBIT | CREDIT`;
 ### 10.2b A-Poin dari Belanja
 - Sheet checkout menampilkan perkiraan `floor(IDR / 1000)` poin.
 - `pointsEarned` dikreditkan asinkron: struk menampilkan "sedang dikirim",
-  mengecek saldo pada 1,5, 4, 9, dan 20 detik, lalu menulis "sudah masuk" atau "belum masuk" apa adanya.
+  mencari jurnal `REWARD` transaksi itu beberapa kali selama sekitar 22 detik, lalu menulis "sudah masuk" atau "belum masuk" apa adanya.
 
 ### 10.3 Stress Test "Simulate Bad Network (Fire 5x)"
 - Satu key dibuat sekali; 5 request `POST /ledger/checkout` identik dikirim via `Promise.allSettled`.

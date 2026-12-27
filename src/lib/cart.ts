@@ -48,6 +48,14 @@ export function changeQty(productId: string, delta: number): void {
   );
 }
 
+/** Takes paid items out and keeps whatever was added in the meantime. */
+export function removePaid(
+  items: Array<{ productId: string; qty: number }>,
+): CartLine[] {
+  items.forEach(({ productId, qty }) => changeQty(productId, -qty));
+  return lines;
+}
+
 export function clearCart(): void {
   set(EMPTY);
 }

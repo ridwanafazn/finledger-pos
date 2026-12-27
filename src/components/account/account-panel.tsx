@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfile } from "@/hooks/use-profile";
 import { useUsername } from "@/hooks/use-session";
-import { clearSession } from "@/lib/auth";
+import { endSession } from "@/lib/api";
 import { clearCart } from "@/lib/cart";
 
 const LINKS = [
@@ -29,7 +29,7 @@ export function AccountPanel() {
   const { profile, loading } = useProfile();
 
   function handleLogout() {
-    clearSession();
+    endSession();
     clearCart();
     router.replace("/login");
   }

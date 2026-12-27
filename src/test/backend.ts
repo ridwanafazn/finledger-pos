@@ -1,0 +1,234 @@
+import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
+import { api } from "@/lib/api";
+import { setSession } from "@/lib/auth";
+import type { CheckoutRequest, Entry, ReferenceType } from "@/types/api";
+
+interface Journal {
+  id: string;
+  idempotencyKey: string;
+  referenceType: ReferenceType;
+  description: string;
+  createdAt: string;
+  totalDebit: number;
+  entries: Array<Pick<Entry, "id" | "ownerId" | "accountType" | "currency" | "entryType" | "amount">>;
+}
+
+/** What happens to one request, instead of the normal answer. */
+export type Fault =
+  /** Processed, but the answer never arrives. */
+  | "lose-answer"
+  /** Never reaches the backend. */
+  | "unreachable"
+  | { status: number; errorCode?: string; detail?: string };
+
+/**
+ * In-memory FinLedger Engine with the rules the kiosk depends on: one charge
+ * per key, single-use refresh tokens, and rewards that arrive later.
+ */
+export class FakeBackend {
+  balances = { IDR: 500_000, A_POIN: 5_000 };
+  journals: Journal[] = [];
+  requests: Array<{ method: string; url: string; key?: string; auth?: string }> = [];
+  faults: Array<{ url: string; fault: Fault }> = [];
+  accessToken = "access-1";
+  refreshToken = "refresh-1";
+  rewardsPaused = false;
+  private tokens = 1;
+
+  install() {
+    api.defaults.adapter = (config) => this.handle(config);
+    setSession({
+      accessToken: this.accessToken,
+      refreshToken: this.refreshToken,
+      tokenType: "Bearer",
+      expiresInSeconds: 3_600,
+      username: "customer",
+      roles: ["CUSTOMER"],
+    });
+    return this;
+  }
+
+  /** The next request whose URL contains `url` fails this way. */
+  failNext(url: string, fault: Fault) {
+    this.faults.push({ url, fault });
+  }
+
+  /** The current access token stops working, as after an hour. */
+  expireAccessToken() {
+    this.accessToken = "expired-on-server";
+  }
+
+  count(url: string) {
+    return this.requests.filter((request) => request.url.includes(url)).length;
+  }
+
+  payments() {
+    return this.journals.filter((j) => j.referenceType === "PAYMENT");
+  }
+
+  releaseRewards() {
+    this.rewardsPaused = false;
+    this.payments().forEach((payment) => this.reward(payment));
+  }
+
+  private async handle(config: InternalAxiosRequestConfig) {
+    const url = config.url ?? "";
+    const auth = config.headers.get("Authorization")?.toString();
+    this.requests.push({
+      method: (config.method ?? "get").toUpperCase(),
+      url,
+      key: config.headers.get("X-Idempotency-Key")?.toString(),
+      auth,
+    });
+    // Let concurrent callers overlap, like real requests do.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const index = this.faults.findIndex((entry) => url.includes(entry.url));
+    const fault = index < 0 ? undefined : this.faults.splice(index, 1)[0].fault;
+    if (fault === "unreachable") throw this.network(config);
+    if (typeof fault === "object") return this.problem(config, fault);
+
+    if (!url.startsWith("/auth/") && auth !== `Bearer ${this.accessToken}`) {
+      return this.problem(config, { status: 401, errorCode: "UNAUTHORIZED" });
+    }
+    const answer = this.route(config, url);
+    if (fault === "lose-answer") throw this.network(config);
+    return answer;
+  }
+
+  private route(config: InternalAxiosRequestConfig, url: string) {
+    const body = config.data ? JSON.parse(config.data) : {};
+    if (url === "/auth/refresh") {
+      if (body.refreshToken !== this.refreshToken) {
+        return this.problem(config, { status: 401, errorCode: "UNAUTHORIZED" });
+      }
+      this.tokens += 1;
+      this.accessToken = `access-${this.tokens}`;
+      this.refreshToken = `refresh-${this.tokens}`;
+      return this.ok(config, {
+        accessToken: this.accessToken,
+        refreshToken: this.refreshToken,
+        username: "customer",
+        roles: ["CUSTOMER"],
+      });
+    }
+    if (url === "/auth/login") {
+      return body.password === "customer123"
+        ? this.ok(config, {
+            accessToken: this.accessToken,
+            refreshToken: this.refreshToken,
+            username: body.username,
+            roles: ["CUSTOMER"],
+          })
+        : this.problem(config, { status: 401, errorCode: "UNAUTHORIZED" });
+    }
+    if (url === "/auth/logout") return this.ok(config, null);
+    if (url === "/ledger/checkout") return this.checkout(config, body);
+    if (url === "/ledger/accounts") {
+      return this.page(
+        config,
+        (["IDR", "A_POIN"] as const).map((currency) => ({
+          id: currency,
+          ownerId: "customer",
+          currency,
+          balance: this.balances[currency],
+        })),
+      );
+    }
+    if (url === "/ledger/transactions") {
+      const { referenceType, page = 0, size = 20 } = config.params ?? {};
+      return this.page(
+        config,
+        this.journals
+          .filter((j) => !referenceType || j.referenceType === referenceType)
+          .map((j) => ({ ...j, entryCount: j.entries.length, totalAmount: j.totalDebit }))
+          .reverse()
+          .slice(page * size, (page + 1) * size),
+      );
+    }
+    if (url.startsWith("/ledger/transactions/")) {
+      const journal = this.journals.find((j) => url.endsWith(j.id));
+      return journal
+        ? this.ok(config, journal)
+        : this.problem(config, { status: 404, errorCode: "NOT_FOUND" });
+    }
+    return this.page(config, []);
+  }
+
+  private checkout(config: InternalAxiosRequestConfig, request: CheckoutRequest) {
+    let journal = this.journals.find((j) => j.idempotencyKey === request.idempotencyKey);
+    const idr = request.tenders.find((t) => t.currency === "IDR")?.amount ?? 0;
+    if (!journal) {
+      if (idr > this.balances.IDR) {
+        return this.problem(config, {
+          status: 400,
+          errorCode: "BALANCE_INSUFFICIENT",
+          detail: "Saldo tidak mencukupi",
+        });
+      }
+      const id = `tx-${this.journals.length + 1}`;
+      journal = {
+        id,
+        idempotencyKey: request.idempotencyKey,
+        referenceType: "PAYMENT",
+        description: "",
+        createdAt: "2026-12-27T05:43:00",
+        totalDebit: request.totalAmount,
+        entries: request.tenders.flatMap(({ currency, amount }) => [
+          { id: `${id}-${currency}-d`, ownerId: "customer", accountType: "LIABILITY" as const, currency, entryType: "DEBIT" as const, amount },
+          { id: `${id}-${currency}-c`, ownerId: "merch-001", accountType: "REVENUE" as const, currency, entryType: "CREDIT" as const, amount },
+        ]),
+      };
+      request.tenders.forEach(({ currency, amount }) => {
+        this.balances[currency] -= amount;
+      });
+      this.journals.push(journal);
+      if (!this.rewardsPaused) this.reward(journal);
+    }
+    return this.ok(config, {
+      transactionId: journal.id,
+      totalAmount: request.totalAmount,
+      pointsEarned: Math.floor(idr / 1_000),
+      status: "SUCCESS",
+    });
+  }
+
+  private reward(payment: Journal) {
+    const key = `REWARD-${payment.id}`;
+    const idr = payment.entries.find((e) => e.currency === "IDR")?.amount ?? 0;
+    const points = Math.floor(idr / 1_000);
+    if (!points || this.journals.some((j) => j.idempotencyKey === key)) return;
+    this.balances.A_POIN += points;
+    this.journals.push({
+      ...payment,
+      id: `reward-${payment.id}`,
+      idempotencyKey: key,
+      referenceType: "REWARD",
+      totalDebit: points,
+      entries: [],
+    });
+  }
+
+  private page(config: InternalAxiosRequestConfig, content: unknown[]) {
+    return this.ok(config, { content, page: { totalElements: content.length } });
+  }
+
+  private ok(config: InternalAxiosRequestConfig, data: unknown): AxiosResponse {
+    return { data: structuredClone(data), status: 200, statusText: "OK", headers: {}, config };
+  }
+
+  private problem(
+    config: InternalAxiosRequestConfig,
+    { status, errorCode, detail }: Exclude<Fault, string>,
+  ): never {
+    const response = {
+      ...this.ok(config, { title: `HTTP ${status}`, status, errorCode, detail }),
+      status,
+    };
+    throw new AxiosError(`HTTP ${status}`, undefined, config, null, response);
+  }
+
+  private network(config: InternalAxiosRequestConfig) {
+    return new AxiosError("Network Error", "ERR_NETWORK", config);
+  }
+}

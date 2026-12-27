@@ -7,14 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
-import { api, ApiProblemError } from "@/lib/api";
 import { getWalletOwnerId } from "@/lib/auth";
 import { cartTotal, changeQty, useCart } from "@/lib/cart";
 import { MERCHANT_ID } from "@/lib/config";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { newIdempotencyKey } from "@/lib/idempotency";
+import { pay, useOpenPayment, type PaymentOutcome } from "@/lib/payment";
 import { cn } from "@/lib/utils";
-import type { CheckoutRequest, CheckoutResponse } from "@/types/api";
+import type { CheckoutRequest } from "@/types/api";
 
 /** Mirrors the backend rule: 1 point per Rp1.000 paid with IDR. */
 const IDR_PER_POINT = 1_000;
@@ -51,9 +51,12 @@ function SummaryRow({
 }
 
 export function Checkout({
-  onPaid,
+  notice,
+  onOutcome,
 }: {
-  onPaid: (result: CheckoutResponse, pointsUsed: number) => void;
+  /** Why the previous payment did not go through. */
+  notice: string | null;
+  onOutcome: (outcome: PaymentOutcome) => void;
 }) {
   const id = useId();
   const lines = useCart();
@@ -64,8 +67,7 @@ export function Checkout({
 
   const [choice, setChoice] = useState<PointsChoice>("none");
   const [custom, setCustom] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const submitting = useOpenPayment().phase === "paying";
 
   // The points balance can be negative after a refund.
   const maxPoints = Math.max(0, Math.min(total, Math.floor(pointsBalance)));
@@ -82,16 +84,12 @@ export function Checkout({
 
   async function handlePay() {
     if (!canPay || submitting) return;
-    setSubmitting(true);
-    setError(null);
-
-    const key = newIdempotencyKey();
-    const payload: CheckoutRequest = {
+    const request: CheckoutRequest = {
       ownerId: getWalletOwnerId(),
       merchantId: MERCHANT_ID,
       totalAmount: total,
       currency: idr >= points ? "IDR" : "A_POIN",
-      idempotencyKey: key,
+      idempotencyKey: newIdempotencyKey(),
       tenders: [
         {
           currency: "IDR" as const,
@@ -106,31 +104,22 @@ export function Checkout({
       ].filter((tender) => tender.amount > 0),
     };
 
-    try {
-      const { data } = await api.post<CheckoutResponse>(
-        "/ledger/checkout",
-        payload,
-        { headers: { "X-Idempotency-Key": key }, skipErrorToast: true },
-      );
-      setChoice("none");
-      setCustom("");
-      onPaid(data, points);
-    } catch (caught) {
-      setError(
-        caught instanceof ApiProblemError
-          ? (caught.problem.detail ?? caught.problem.title)
-          : "Pembayaran gagal diproses. Coba lagi.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    onOutcome(
+      await pay(
+        request,
+        lines.map(({ product, qty }) => ({ productId: product.id, qty })),
+      ),
+    );
   }
 
   if (lines.length === 0) {
     return (
-      <p className="px-5 pb-6 text-ink-700">
-        Belum ada barang. Tekan label harga untuk menambahkannya.
-      </p>
+      <div className="grid gap-3 px-5 pb-6">
+        {notice ? <Notice tone="danger">{notice}</Notice> : null}
+        <p className="text-ink-700">
+          Belum ada barang. Tekan label harga untuk menambahkannya.
+        </p>
+      </div>
     );
   }
 
@@ -262,9 +251,9 @@ export function Checkout({
             {points < maxPoints ? " atau pakai lebih banyak A-Poin" : ""}.
           </Notice>
         ) : null}
-        {error ? (
+        {notice ? (
           <Notice tone="danger" className="mb-3">
-            {error}
+            {notice}
           </Notice>
         ) : null}
         <Button

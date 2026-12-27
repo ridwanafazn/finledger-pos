@@ -148,6 +148,7 @@ port. Set `NEXT_PUBLIC_API_DIRECT=true` to bypass the proxy.
 | `npm run start` | Serve the production build |
 | `npm run lint` | Lint the codebase |
 | `npm run typecheck` | Type-check without emitting |
+| `npm test` | Run the automated tests |
 
 ## Documentation
 

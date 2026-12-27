@@ -1,16 +1,23 @@
 import axios, { type AxiosError, type AxiosRequestConfig } from "axios";
 import { toast } from "sonner";
-import { clearSession, getAccessToken } from "@/lib/auth";
+import {
+  clearSession,
+  getAccessToken,
+  getRefreshToken,
+  setSession,
+} from "@/lib/auth";
 import { defaultTitle, humanizeProblem } from "@/lib/error-copy";
 import { newIdempotencyKey } from "@/lib/idempotency";
-import type { ApiProblem } from "@/types/api";
+import type { ApiProblem, AuthLoginResponse } from "@/types/api";
 
 declare module "axios" {
   export interface AxiosRequestConfig {
     /** Suppress the automatic RFC 7807 toast (caller handles the error). */
     skipErrorToast?: boolean;
-    /** Do not clear the session / redirect on 401. */
+    /** Sign-in endpoints: send no token and leave the session alone on 401. */
     skipAuthRedirect?: boolean;
+    /** Set once a request has been repeated with a renewed token. */
+    renewed?: boolean;
   }
 }
 
@@ -50,7 +57,7 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
-  if (token) {
+  if (token && !config.skipAuthRedirect) {
     config.headers.set("Authorization", `Bearer ${token}`);
   }
 
@@ -65,11 +72,25 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error: AxiosError) => {
-    const problem = toApiProblem(error);
+  async (error: AxiosError) => {
+    let problem = toApiProblem(error);
     const config = (error.config ?? {}) as AxiosRequestConfig;
+    let expired = problem.status === 401 && !config.skipAuthRedirect;
 
-    if (problem.status === 401 && !config.skipAuthRedirect) {
+    if (expired && !config.renewed) {
+      const sent = String(config.headers?.Authorization ?? "");
+      const renewal = await renewSession(sent.replace("Bearer ", ""));
+      // Same headers, so a repeated payment keeps its idempotency key.
+      if (renewal === "renewed") {
+        return api.request({ ...config, renewed: true });
+      }
+      if (renewal !== "expired") {
+        problem = renewal;
+        expired = false;
+      }
+    }
+
+    if (expired) {
       clearSession();
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
@@ -84,6 +105,62 @@ api.interceptors.response.use(
     return Promise.reject(new ApiProblemError(problem));
   },
 );
+
+/** One renewal at a time, across tabs where the browser supports it. */
+let queue: Promise<unknown> = Promise.resolve();
+function exclusive<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    return navigator.locks.request("finledger.refresh", task) as Promise<T>;
+  }
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/**
+ * Trades the refresh token for a new session. Each token works once, so callers
+ * queue up and reuse a session that was renewed while they waited. Returns the
+ * problem when the backend could not answer: the session may still be valid.
+ */
+function renewSession(
+  failedToken: string,
+): Promise<"renewed" | "expired" | ApiProblem> {
+  return exclusive(async () => {
+    const current = getAccessToken();
+    if (current && current !== failedToken) return "renewed";
+    const refreshToken = getRefreshToken();
+    if (!current || !refreshToken) return "expired";
+
+    try {
+      const { data } = await api.post<AuthLoginResponse>(
+        "/auth/refresh",
+        { refreshToken },
+        { skipErrorToast: true, skipAuthRedirect: true, timeout: 20_000 },
+      );
+      setSession(data);
+      return "renewed";
+    } catch (caught) {
+      const problem = toApiProblem(caught);
+      return problem.status >= 400 && problem.status < 500
+        ? "expired"
+        : problem;
+    }
+  });
+}
+
+/** Signs out here at once; revoking the refresh token is best effort. */
+export function endSession(): void {
+  const refreshToken = getRefreshToken();
+  clearSession();
+  if (!refreshToken) return;
+  api
+    .post(
+      "/auth/logout",
+      { refreshToken },
+      { skipErrorToast: true, skipAuthRedirect: true },
+    )
+    .catch(() => undefined);
+}
 
 function readString(source: Record<string, unknown>, key: string) {
   const value = source[key];

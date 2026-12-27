@@ -159,9 +159,9 @@ Aturan tetap:
 - [x] Checkout, struk dengan jurnal asli, dan status poin yang jujur.
 - [x] Riwayat transaksi dengan jurnal dua sisi per mata uang.
 - [x] Waktu dari backend dibaca sebagai UTC.
-- [ ] Test otomatis frontend dan CI.
-- [ ] Percobaan bayar ulang setelah timeout memakai key baru (§10.2), jadi bisa tertagih dua kali bila
-  request pertama ternyata sudah diproses.
+- [x] Test otomatis frontend (Vitest) dan CI (`.github/workflows/ci.yml`).
+- [x] Pembayaran tanpa jawaban dikirim ulang dengan key yang sama, jadi tidak tertagih dua kali (§10.2).
+- [x] Sesi diperpanjang dengan refresh token (§9.4).
 
 Hasil ukur lokal (390px, CPU 4x lebih lambat, slow 4G, median dari 3):
 

@@ -3,70 +3,87 @@
 import { useState } from "react";
 import { useWalletContext } from "@/components/providers/wallet-provider";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { cartCount, cartTotal, clearCart, useCart } from "@/lib/cart";
+import { api } from "@/lib/api";
+import { cartCount, cartTotal, removePaid, useCart } from "@/lib/cart";
 import { formatMoney } from "@/lib/format";
-import type { CheckoutResponse } from "@/types/api";
+import { useOpenPayment, type PaymentOutcome } from "@/lib/payment";
+import type {
+  CheckoutResponse,
+  PageResponse,
+  TransactionSummaryResponse,
+} from "@/types/api";
 import { Checkout } from "./checkout";
+import { OpenPaymentPanel } from "./open-payment";
 import { ProductGrid } from "./product-grid";
 import { Receipt, type PointsState } from "./receipt";
 import { VoucherSection } from "./voucher-section";
 
-/** Points arrive asynchronously, so the wallet is checked again a few times. */
-const POINTS_CHECKS_MS = [1_500, 4_000, 9_000, 20_000];
-const POINTS_LATE_MS = 22_000;
+/** Points arrive asynchronously, so their journal is looked up a few times. */
+const POINTS_CHECKS_MS = [500, 1_500, 3_000, 5_000, 12_000];
+
+async function isRewarded(transactionId: string): Promise<boolean> {
+  try {
+    const { data } = await api.get<PageResponse<TransactionSummaryResponse>>(
+      "/ledger/transactions",
+      { params: { referenceType: "REWARD", size: 20 }, skipErrorToast: true },
+    );
+    return data.content.some(
+      (item) => item.idempotencyKey === `REWARD-${transactionId}`,
+    );
+  } catch {
+    return false;
+  }
+}
 
 interface Paid {
   result: CheckoutResponse;
-  /** Points balance once the reward is in; null when it cannot be known. */
-  target: number | null;
-  /** Wallet version at payment; anything newer was fetched afterwards. */
-  walletVersion: number;
-  late: boolean;
+  points: PointsState;
+  /** Items left in the cart; when that changes, a new purchase has begun. */
+  remaining: number;
 }
 
 export function KioskPanel() {
-  const { points, version, refresh } = useWalletContext();
+  const { refresh } = useWalletContext();
   const lines = useCart();
   const count = cartCount(lines);
   const total = cartTotal(lines);
+  const { payment, phase } = useOpenPayment();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [paid, setPaid] = useState<Paid | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [justInterrupted, setJustInterrupted] = useState(false);
 
-  function handlePaid(result: CheckoutResponse, pointsUsed: number) {
-    const earned = result.pointsEarned ?? 0;
-    setPaid({
-      result,
-      target: points ? points.balance - pointsUsed + earned : null,
-      walletVersion: version,
-      late: false,
-    });
-    clearCart();
-    void refresh();
-    if (earned > 0) {
-      POINTS_CHECKS_MS.forEach((delay) =>
-        window.setTimeout(() => void refresh(), delay),
-      );
-      window.setTimeout(
-        () =>
-          setPaid((current) =>
-            current?.result.transactionId === result.transactionId
-              ? { ...current, late: true }
-              : current,
-          ),
-        POINTS_LATE_MS,
-      );
+  async function trackPoints(transactionId: string) {
+    let points: PointsState = "late";
+    for (const delay of POINTS_CHECKS_MS) {
+      await new Promise((resolve) => window.setTimeout(resolve, delay));
+      if (await isRewarded(transactionId)) {
+        points = "credited";
+        await refresh();
+        break;
+      }
     }
+    setPaid((current) =>
+      current?.result.transactionId === transactionId
+        ? { ...current, points }
+        : current,
+    );
   }
 
-  function pointsState(paid: Paid): PointsState {
-    const { result, target, walletVersion, late } = paid;
-    if (!result.pointsEarned) return "none";
-    // The balance from before the payment can already be above the target.
-    const refreshed = version > walletVersion;
-    if (refreshed && target !== null && points && points.balance >= target) {
-      return "credited";
-    }
-    return late ? "late" : "pending";
+  function handleOutcome(outcome: PaymentOutcome) {
+    setJustInterrupted(outcome.kind === "unknown");
+    setNotice(outcome.kind === "rejected" ? outcome.message : null);
+    if (outcome.kind !== "paid") return;
+
+    const { response, items } = outcome;
+    const earned = Boolean(response.pointsEarned);
+    setPaid({
+      result: response,
+      points: earned ? "pending" : "none",
+      remaining: cartCount(removePaid(items)),
+    });
+    void refresh();
+    if (earned) void trackPoints(response.transactionId);
   }
 
   function closeReceipt() {
@@ -74,17 +91,29 @@ export function KioskPanel() {
     setSheetOpen(false);
   }
 
-  // A new cart replaces the last receipt.
-  const receipt = paid && count === 0 ? paid : null;
-  const title = receipt ? "Transaksi selesai" : "Keranjang";
-  const body = receipt ? (
+  // While the first attempt runs, the cart stays visible with a busy button.
+  const open = phase === "paying" ? null : payment;
+  const receipt = !open && paid && count === paid.remaining ? paid : null;
+  const title = open
+    ? "Pembayaran belum pasti"
+    : receipt
+      ? "Transaksi selesai"
+      : "Keranjang";
+  const body = open ? (
+    <OpenPaymentPanel
+      payment={open}
+      busy={phase === "checking"}
+      takeFocus={justInterrupted}
+      onOutcome={handleOutcome}
+    />
+  ) : receipt ? (
     <Receipt
       result={receipt.result}
-      points={pointsState(receipt)}
+      points={receipt.points}
       onDone={closeReceipt}
     />
   ) : (
-    <Checkout onPaid={handlePaid} />
+    <Checkout notice={notice} onOutcome={handleOutcome} />
   );
 
   return (
@@ -110,27 +139,31 @@ export function KioskPanel() {
           : ""}
       </p>
 
-      {count > 0 ? (
+      {count > 0 || open ? (
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-surface px-4 py-2.5 lg:hidden">
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
             className="mx-auto flex min-h-13 w-full max-w-lg items-center justify-between gap-3 rounded-md bg-ink-900 px-4 font-bold text-white transition-colors duration-150 hover:bg-ink-700"
           >
-            <span>Keranjang, {count} barang</span>
-            <span className="tabular-nums">{formatMoney(total, "IDR")}</span>
+            <span>
+              {open ? "Pembayaran belum pasti" : `Keranjang, ${count} barang`}
+            </span>
+            <span className="tabular-nums">
+              {formatMoney(open ? open.request.totalAmount : total, "IDR")}
+            </span>
           </button>
         </div>
       ) : null}
 
       <Dialog
         open={sheetOpen}
-        onOpenChange={(open) => (open ? setSheetOpen(true) : closeReceipt())}
+        onOpenChange={(next) => (next ? setSheetOpen(true) : closeReceipt())}
       >
         <DialogContent
           onCloseAutoFocus={(event) => {
             // The cart button that opened the sheet is gone once the cart is empty.
-            if (count > 0) return;
+            if (count > 0 || open) return;
             event.preventDefault();
             document.getElementById("konten")?.focus();
           }}
