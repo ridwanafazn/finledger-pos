@@ -4,10 +4,17 @@ import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useJournal } from "@/hooks/use-transactions";
 import { getWalletOwnerId } from "@/lib/auth";
+import type { NamedStore } from "@/lib/journal";
 import { JournalView } from "./journal-view";
 
 /** Loads one transaction and shows its journal. */
-export function JournalPanel({ transactionId }: { transactionId: string }) {
+export function JournalPanel({
+  transactionId,
+  store,
+}: {
+  transactionId: string;
+  store?: NamedStore | null;
+}) {
   const { journal, error } = useJournal(transactionId);
 
   if (error) {
@@ -30,6 +37,7 @@ export function JournalPanel({ transactionId }: { transactionId: string }) {
       key={journal.id}
       entries={journal.entries}
       ownerId={getWalletOwnerId()}
+      store={store}
       caption="Jurnal transaksi: nilai yang keluar dan yang masuk"
     />
   );

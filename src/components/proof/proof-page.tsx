@@ -5,7 +5,17 @@ import { Activity, Repeat, Scale, UsersRound } from "lucide-react";
 import { ConcurrencyLab } from "./concurrency-lab";
 import { IdempotencyLab } from "./idempotency-lab";
 import { IntegrityLab } from "./integrity-lab";
+import { StockLab } from "./stock-lab";
 import { SystemPulse } from "./system-pulse";
+
+function Integrity() {
+  return (
+    <div className="grid gap-12">
+      <IntegrityLab />
+      <StockLab />
+    </div>
+  );
+}
 
 const TABS = [
   {
@@ -20,7 +30,7 @@ const TABS = [
     icon: UsersRound,
     Panel: ConcurrencyLab,
   },
-  { id: "integrity", label: "Integritas", icon: Scale, Panel: IntegrityLab },
+  { id: "integrity", label: "Integritas", icon: Scale, Panel: Integrity },
   { id: "system", label: "Sistem", icon: Activity, Panel: SystemPulse },
 ];
 

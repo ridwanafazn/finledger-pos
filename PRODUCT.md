@@ -27,17 +27,24 @@ concurrency, idempotency and reconciliation checks against the live backend.
 ## Operating Context
 
 - Flow: sign in, browse, cart, pay with two tenders, see points arrive, open the ledger.
-- Routes: `/login`, `/daftar`, `/pengembalian`, `/settlement` and `/pengguna` (admin), `/` (shop), `/ledger` (history), `/akun`, `/proof`.
+- Routes: `/login`, `/daftar`, `/pengembalian`, `/settlement` and `/pengguna` (admin), `/` (shop), `/produk/[sku]`, `/pilih-toko`, `/pesanan`, `/pesanan/[id]`, `/ledger` (history), `/akun`, `/proof`; for staff `/toko/pesanan` (orders to prepare), `/toko/stok` (stock per place) and for the head office `/pusat/produk`, `/pusat/lokasi`.
+- Supply chain routes: `/pusat/restock`, `/pusat/po`, `/pusat/supplier`, `/pusat/penarikan`; `/dc/penerimaan`, `/dc/pengiriman`, `/dc/stok`, `/dc/opname`; `/toko/penerimaan`, `/toko/opname`, `/toko/tabung`; `/waralaba`. Each role sees at most four in the bar and the rest, grouped, in `/akun`.
 - The developer runs it locally; the public deployment is resource-limited.
 
 ## Capabilities and Constraints
 
 - Next.js, React, Tailwind. Interface copy is Indonesian. Light theme only.
 - 1 A-Poin per Rp1.000 paid with IDR, credited asynchronously, revoked on refund.
-- Ten static demo products; the backend has no product endpoint. Photos are real and load by URL;
-  credits are in README.md.
-- Admins refund whole purchases, pay stores, and add, disable or reset the password of accounts. Partial refunds do not exist.
-- No discounts, delivery, top-up or password reset by email exist.
+- Products, prices, bundles, stores and availability come from the backend. Shoppers see available, low or out, never a
+  number. An order holds its goods for 15 minutes; stock drops at handover. Photos are real and load by URL; credits are in README.md. Products without
+  a photo show an icon.
+- Buyers ask for refunds per item and an admin decides. Admins cannot shop. Admins pay stores, and add, disable or reset the password of accounts.
+- Vouchers take a fixed amount off one order, paid for by the head office. Delivery is a status set by the store: no courier,
+  tracking or delivery fee.
+- Goods move supplier → center → store by batch, nearest expiry first. A recall pulls a batch from every place and cannot be undone.
+  Whoever counts stock cannot approve the count. Center staff never see purchase prices.
+- What the company owes suppliers is not tracked. Gas cylinders and water gallons are tracked by serial number only, apart from stock and payment.
+- No top-up or password reset by email exist.
 
 ## Brand Commitments
 

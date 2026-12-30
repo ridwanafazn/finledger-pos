@@ -84,8 +84,8 @@ it("derives what a voucher is really doing", () => {
 
 it("refuses fractions, zero, and a period that ends before it starts", () => {
   const errors = validateVoucher(
-    { code: "A B", name: " ", description: "", points: "1,5", quota: "0", from: "2026-12-28T10:00", to: "2026-12-28T09:00" },
+    { code: "A B", name: " ", description: "", points: "1,5", quota: "0", discount: "10000", minSpend: "10000", from: "2026-12-28T10:00", to: "2026-12-28T09:00" },
     new Date("2026-12-27T00:00:00"),
   );
-  expect(Object.keys(errors).sort()).toEqual(["code", "name", "points", "quota", "to"]);
+  expect(Object.keys(errors).sort()).toEqual(["code", "minSpend", "name", "points", "quota", "to"]);
 });

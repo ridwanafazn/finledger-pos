@@ -4,7 +4,13 @@ import { setSession } from "@/lib/auth";
 import type {
   CheckoutRequest,
   Entry,
+  CouponResponse,
+  LocationResponse,
+  OrderRequest,
+  OrderResponse,
+  ProductResponse,
   ReferenceType,
+  RefundResponse,
   SettlementResponse,
   UserResponse,
   VoucherResponse,
@@ -38,6 +44,8 @@ export class FakeBackend {
   journals: Journal[] = [];
   batches: SettlementResponse[] = [];
   vouchers: VoucherResponse[] = [];
+  orders: Array<OrderResponse & { key: string }> = [];
+  coupons: CouponResponse[] = [];
   usernames = ["customer"];
   passwords = ["customer123", "rahasia123"];
   /** Correct, but only good for making a new password. */
@@ -52,11 +60,51 @@ export class FakeBackend {
     createdAt: "2026-12-27T05:43:00",
     updatedAt: "2026-12-27T05:43:00",
   }));
-  requests: Array<{ method: string; url: string; key?: string; auth?: string }> = [];
+  locations: LocationResponse[] = [
+    ["toko-001", "STORE", "Toko Melati", "FRANCHISE"],
+    ["toko-002", "STORE", "Toko Kenanga", "OWNED"],
+    ["dc-01", "DC", "DC Cikarang", "OWNED"],
+  ].map(([code, type, name, ownership]) => ({
+    id: `loc-${code}`,
+    code,
+    type,
+    name,
+    city: "Bekasi",
+    ownership,
+    merchantId: code === "toko-001" ? "merch-001" : type === "STORE" ? `store-${code}` : null,
+    status: "ACTIVE",
+    version: 0,
+  }) as LocationResponse);
+  products: ProductResponse[] = [
+    ["beras-pandan-5kg", "Beras Pandan Wangi", "Sembako", "5 kg", 72_000],
+    ["indomie-goreng-5", "Indomie Goreng", "Makanan", "5 bungkus", 15_000],
+    ["chitato-65g", "Chitato Beef Mala", "Snack", "65 g", 12_500],
+  ].map(([sku, name, category, unit, price]) => ({
+    sku,
+    name,
+    category,
+    unit,
+    price,
+    imageUrl: null,
+    imageFit: "COVER",
+    kind: "SIMPLE",
+    status: "ACTIVE",
+    version: 0,
+    components: [],
+  }) as unknown as ProductResponse);
+  /** Stock per location id, then per SKU. A missing SKU is not sold there. */
+  stock: Record<string, Record<string, number>> = {
+    "loc-toko-001": { "beras-pandan-5kg": 120, "indomie-goreng-5": 4, "chitato-65g": 0 },
+    "loc-toko-002": { "beras-pandan-5kg": 50 },
+  };
+  requests: Array<{ method: string; url: string; key?: string; auth?: string; body?: unknown }> = [];
+  /** Fixed answers for pages whose rules live in the backend, by "GET /path". */
+  answers: Record<string, unknown> = {};
   faults: Array<{ url: string; fault: Fault }> = [];
   accessToken = "access-1";
   refreshToken = "refresh-1";
   rewardsPaused = false;
+  profile: Partial<UserResponse> = { username: "customer", roles: ["CUSTOMER"] };
   private tokens = 1;
 
   install() {
@@ -72,8 +120,26 @@ export class FakeBackend {
     return this;
   }
 
+  /** Signs in as staff with these roles, working at these places. */
+  asStaff(roles: string[], ...codes: string[]) {
+    setSession({
+      accessToken: this.accessToken,
+      refreshToken: this.refreshToken,
+      tokenType: "Bearer",
+      expiresInSeconds: 3_600,
+      username: "petugas",
+      roles,
+    });
+    this.profile = {
+      username: "petugas",
+      roles,
+      locations: { [roles[0]]: this.locations.filter((place) => codes.includes(place.code)) },
+    };
+    return this;
+  }
+
   /** Signs in as an admin instead of a customer. */
-  asAdmin() {
+  asAdmin({ readOnly = false } = {}) {
     setSession({
       accessToken: this.accessToken,
       refreshToken: this.refreshToken,
@@ -81,6 +147,7 @@ export class FakeBackend {
       expiresInSeconds: 3_600,
       username: "admin",
       roles: ["ADMIN"],
+      readOnly,
     });
     return this;
   }
@@ -97,6 +164,11 @@ export class FakeBackend {
 
   count(url: string) {
     return this.requests.filter((request) => request.url.includes(url)).length;
+  }
+
+  /** What the last request to this path sent. */
+  sent(url: string) {
+    return this.requests.findLast((request) => request.url === url && request.body);
   }
 
   payments() {
@@ -116,6 +188,7 @@ export class FakeBackend {
       url,
       key: config.headers.get("X-Idempotency-Key")?.toString(),
       auth,
+      body: config.data ? JSON.parse(config.data) : undefined,
     });
     // Let concurrent callers overlap, like real requests do.
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -135,6 +208,8 @@ export class FakeBackend {
 
   private route(config: InternalAxiosRequestConfig, url: string) {
     const body = config.data ? JSON.parse(config.data) : {};
+    const call = `${(config.method ?? "get").toUpperCase()} ${url.split("?")[0]}`;
+    if (call in this.answers) return this.ok(config, this.answers[call]);
     if (url === "/auth/refresh") {
       if (body.refreshToken !== this.refreshToken) {
         return this.problem(config, { status: 401, errorCode: "UNAUTHORIZED" });
@@ -190,7 +265,7 @@ export class FakeBackend {
     }
     if (url.startsWith("/settlements")) return this.settle(config, url, body);
     if (url === "/auth/me") {
-      return this.ok(config, { username: "customer", roles: ["CUSTOMER"] });
+      return this.ok(config, this.profile);
     }
     if (url === "/auth/logout") return this.ok(config, null);
     if (url === "/ledger/checkout") return this.checkout(config, body);
@@ -205,7 +280,17 @@ export class FakeBackend {
         })),
       );
     }
+    if (url === "/vouchers/mine") return this.ok(config, this.coupons);
+    if (url.startsWith("/orders") || url.startsWith("/store-orders")) return this.handleOrders(config, url, body);
+    if (url.startsWith("/refunds")) return this.decide(config, url, body);
     if (url.startsWith("/vouchers")) return this.manageVouchers(config, url, body);
+    if (url === "/locations" && config.method === "get") return this.ok(config, this.locations);
+    if (url.startsWith("/locations")) return this.manageLocations(config, url, body);
+    if (url.startsWith("/products")) return this.sell(config, url, body);
+    if (url.startsWith("/stock")) return this.stockRoom(config, url, body);
+    if (url === "/admin/metrics") {
+      return this.problem(config, { status: 403, errorCode: "FORBIDDEN" });
+    }
     if (url.startsWith("/users")) return this.manageUsers(config, url, body);
     if (url.endsWith("/reverse")) return this.reverse(config, url.split("/")[3], body.reason);
     if (url.split("?")[0] === "/ledger/transactions") {
@@ -228,6 +313,143 @@ export class FakeBackend {
         : this.problem(config, { status: 404, errorCode: "NOT_FOUND" });
     }
     return this.page(config, []);
+  }
+
+  private query(config: InternalAxiosRequestConfig, url: string): Record<string, string> {
+    return { ...Object.fromEntries(new URLSearchParams(url.split("?")[1])), ...config.params };
+  }
+
+  private manageLocations(
+    config: InternalAxiosRequestConfig,
+    url: string,
+    body: Partial<LocationResponse>,
+  ) {
+    const id = url.split("?")[0].split("/")[2];
+    if (id === "search") {
+      const { q = "", type, status = "ACTIVE" } = this.query(config, url);
+      return this.page(
+        config,
+        this.locations
+          .filter((place) => !type || place.type === type)
+          .filter((place) => status === "ALL" || place.status === status)
+          .filter(
+            (place) =>
+              place.merchantId === q ||
+              `${place.name} ${place.city} ${place.code}`.toLowerCase().includes(q.toLowerCase()),
+          ),
+      );
+    }
+    if (id) {
+      const place = this.locations.find((item) => item.id === id);
+      if (!place) return this.problem(config, { status: 404 });
+      if (config.method === "patch") {
+        if (body.version !== place.version) return this.problem(config, { status: 409, detail: "Muat ulang" });
+        Object.assign(place, body, { version: place.version + 1 });
+      }
+      return this.ok(config, place);
+    }
+    if (this.locations.some((place) => place.code === body.code)) {
+      return this.problem(config, { status: 409, detail: `Kode ${body.code} sudah dipakai lokasi lain` });
+    }
+    const place = { ...body, id: `loc-${body.code}`, status: "ACTIVE", version: 0 } as LocationResponse;
+    this.locations.unshift(place);
+    return this.ok(config, place);
+  }
+
+  private availability(locationId: string, product: ProductResponse) {
+    const stock = this.stock[locationId]?.[product.sku];
+    return stock === undefined ? null : stock <= 0 ? "OUT" : stock <= 10 ? "LOW" : "AVAILABLE";
+  }
+
+  private sell(config: InternalAxiosRequestConfig, url: string, body: Partial<ProductResponse>) {
+    const [, , sku, action] = url.split("?")[0].split("/");
+    const { q = "", category, status = "ACTIVE", locationId = "", page = 0, size = 24 } = this.query(config, url);
+    if (sku) {
+      const product = this.products.find((item) => item.sku === sku);
+      if (!product) return this.problem(config, { status: 404, errorCode: "NOT_FOUND" });
+      if (action === "availability") {
+        return this.page(
+          config,
+          this.locations
+            .filter((place) => place.name.toLowerCase().includes(q.toLowerCase()))
+            .map((location) => ({ location, availability: this.availability(location.id, product) }))
+            .filter((item) => item.availability),
+        );
+      }
+      if (config.method === "patch") {
+        if (body.version !== product.version) {
+          return this.problem(config, { status: 409, detail: "Produk ini baru saja diubah orang lain" });
+        }
+        Object.assign(product, body, { version: product.version + 1 });
+      }
+      return this.ok(config, { ...product, availability: this.availability(locationId, product) });
+    }
+    if (config.method === "post") {
+      if (this.products.some((item) => item.sku === body.sku)) {
+        return this.problem(config, { status: 409, detail: `SKU ${body.sku} sudah dipakai produk lain` });
+      }
+      const product = { ...this.products[0], ...body, version: 0 } as ProductResponse;
+      this.products.unshift(product);
+      return this.ok(config, product);
+    }
+    const found = this.products
+      .filter((item) => status === "ALL" || item.status === status)
+      .filter((item) => !category || item.category === category)
+      .filter((item) => `${item.name} ${item.sku}`.toLowerCase().includes(q.toLowerCase()))
+      .map((item) => ({ ...item, availability: this.availability(locationId, item) }))
+      .filter((item) => !locationId || item.availability);
+    const start = Number(page) * Number(size);
+    return this.ok(config, {
+      content: found.slice(start, start + Number(size)),
+      page: { number: Number(page), totalElements: found.length, totalPages: Math.ceil(found.length / Number(size)) },
+    });
+  }
+
+  private stockRoom(
+    config: InternalAxiosRequestConfig,
+    url: string,
+    body: { locationId?: string; items?: Array<{ sku: string; quantity: number }> },
+  ) {
+    const { locationId = "", low } = this.query(config, url);
+    if (url === "/stock/opening") {
+      const [{ sku, quantity }] = body.items!;
+      if (!this.products.some((item) => item.sku === sku)) {
+        return this.problem(config, { status: 400, detail: `Stok hanya untuk barang satuan yang ada di katalog: ${sku}` });
+      }
+      (this.stock[body.locationId!] ??= {})[sku] = quantity;
+      return this.ok(config, []);
+    }
+    if (url === "/stock/reconciliation") {
+      const balances = Object.values(this.stock).flatMap((items) => Object.keys(items)).length;
+      return this.ok(config, {
+        status: "BALANCED",
+        balancesChecked: balances,
+        movementsChecked: balances,
+        discrepancyCount: 0,
+        discrepancies: [],
+        reservedDiscrepancies: [],
+        unknownReferences: [],
+        durationMs: 5,
+        completedAt: "2026-12-30T07:00:00.123456Z",
+      });
+    }
+    if (url.startsWith("/stock/movements")) {
+      const { sku } = this.query(config, url);
+      const quantity = this.stock[locationId][sku];
+      return this.page(config, [
+        { id: 1, sku, type: "INITIAL", quantity, balanceAfter: quantity, sourceType: "OPENING", sourceId: "x", actor: "pusat", createdAt: "2026-12-30T07:00:00Z" },
+      ]);
+    }
+    return this.page(
+      config,
+      Object.entries(this.stock[locationId] ?? {})
+        .filter(([, amount]) => low !== "true" || amount <= 10)
+        .sort(([, a], [, b]) => a - b)
+        .map(([sku, amount]) => {
+          const product = this.products.find((item) => item.sku === sku)!;
+          return { sku, name: product.name, unit: product.unit, onHand: amount, reserved: 0, available: amount };
+        }),
+    );
   }
 
   private reverse(config: InternalAxiosRequestConfig, id: string, reason: string) {
@@ -315,6 +537,14 @@ export class FakeBackend {
           temporaryPassword: this.temporaryPassword,
         });
       }
+      if (action === "roles") {
+        user.roles = body.roles!;
+        user.locations = Object.fromEntries(
+          Object.entries((body.locations ?? {}) as unknown as Record<string, string[]>).map(
+            ([role, ids]) => [role, this.locations.filter((place) => ids.includes(place.id))],
+          ),
+        );
+      }
       if (config.method === "patch") user.enabled = body.enabled === true;
       return this.ok(config, user);
     }
@@ -383,6 +613,132 @@ export class FakeBackend {
     return this.ok(config, batch);
   }
 
+  private handleOrders(
+    config: InternalAxiosRequestConfig,
+    url: string,
+    body: OrderRequest & { idr: number; points: number; status: OrderResponse["status"]; reason: string },
+  ) {
+    const [, , id, action] = url.split("?")[0].split("/");
+    const key = config.headers.get("X-Idempotency-Key")?.toString() ?? "";
+    if (!id) {
+      if (config.method === "get") {
+        const wanted = this.query(config, url).status?.split(",");
+        return this.page(config, this.orders.filter((order) => !wanted || wanted.includes(order.status)));
+      }
+      const existing = this.orders.find((order) => order.key === key);
+      if (existing) return this.ok(config, existing);
+      const lines = body.items.map((item) => ({ ...item, product: this.products.find((p) => p.sku === item.sku)! }));
+      const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
+      const coupon = this.coupons.find((item) => item.id === body.voucherRedemptionId);
+      const total = subtotal - (coupon?.discountAmount ?? 0);
+      if (total !== body.expectedTotal) {
+        return this.problem(config, { status: 409, errorCode: "PRICE_CHANGED", detail: "Harga berubah" });
+      }
+      const place = this.locations.find((item) => item.id === body.locationId)!;
+      const order = {
+        id: `order-${this.orders.length + 1}`,
+        key,
+        orderNumber: `KSQ-261230-00000${this.orders.length + 1}`,
+        ownerId: "customer",
+        status: "PENDING_PAYMENT",
+        nextStatus: null,
+        store: { id: place.id, name: place.name, city: place.city },
+        fulfillment: body.fulfillment,
+        deliveryAddress: body.deliveryAddress ?? null,
+        subtotal,
+        discount: subtotal - total,
+        total,
+        paidIdr: 0,
+        paidPoints: 0,
+        pointsEarned: 0,
+        paymentTransactionId: null,
+        expiresAt: "2099-12-30T07:15:00Z",
+        createdAt: "2026-12-30T07:00:00Z",
+        items: lines.map(({ product, quantity }) => ({
+          id: product.sku, sku: product.sku, name: product.name, unitPrice: product.price, quantity, discount: 0, refundedQuantity: 0,
+        })),
+        refunds: [],
+        history: [],
+      } as OrderResponse & { key: string };
+      this.orders.unshift(order);
+      return this.ok(config, order);
+    }
+    const order = this.orders.find((item) => item.id === id);
+    if (!order) return this.problem(config, { status: 404 });
+    if (action === "pay" && !order.paymentTransactionId) {
+      if (order.status !== "PENDING_PAYMENT") {
+        return this.problem(config, { status: 409, errorCode: "ORDER_EXPIRED", detail: "Batas waktu bayar pesanan ini sudah lewat" });
+      }
+      const paid = this.checkout(config, {
+        idempotencyKey: `ORDER-PAY-${id}`,
+        merchantId: this.locations.find((item) => item.id === order.store.id)!.merchantId!,
+        totalAmount: order.total,
+        tenders: [
+          { currency: "IDR" as const, amount: body.idr },
+          { currency: "A_POIN" as const, amount: body.points },
+        ].filter((tender) => tender.amount > 0),
+      } as CheckoutRequest);
+      Object.assign(order, {
+        status: "PAID",
+        nextStatus: "PREPARING",
+        paidIdr: body.idr,
+        paidPoints: body.points,
+        pointsEarned: paid.data.pointsEarned,
+        paymentTransactionId: paid.data.transactionId,
+      });
+    }
+    if (action === "cancel") {
+      if (!["PENDING_PAYMENT", "CANCELLED"].includes(order.status)) {
+        return this.problem(config, { status: 409, detail: "Pesanan ini sudah dibayar. Ajukan pengembalian" });
+      }
+      order.status = "CANCELLED";
+    }
+    if (action === "status") {
+      const next = { PREPARING: "READY", READY: "COMPLETED" } as Record<string, OrderResponse["status"]>;
+      if (body.status !== order.nextStatus) return this.problem(config, { status: 409, detail: "Status pesanan sudah berubah" });
+      Object.assign(order, { status: body.status, nextStatus: next[body.status] ?? null });
+    }
+    if (action === "refunds") {
+      const refund = {
+        id: `refund-${id}`,
+        orderId: id,
+        orderNumber: order.orderNumber,
+        ownerId: order.ownerId,
+        status: "REQUESTED",
+        reason: body.reason,
+        idr: 72_000,
+        points: 0,
+        subsidy: 0,
+        pointsRevoked: 0,
+        note: null,
+        handedOver: order.status === "COMPLETED",
+        createdAt: "2026-12-30T08:00:00Z",
+        items: body.items.map((item) => ({ ...item, name: order.items.find((line) => line.sku === item.sku)!.name, restock: false })),
+      } as unknown as RefundResponse;
+      if (!order.refunds.length) order.refunds.push(refund);
+      return this.ok(config, refund);
+    }
+    return this.ok(config, order);
+  }
+
+  private decide(config: InternalAxiosRequestConfig, url: string, body: { note?: string; restock?: string[] }) {
+    const [, , id, decision] = url.split("?")[0].split("/");
+    const refunds = this.orders.flatMap((order) => order.refunds);
+    if (!id) {
+      const { status } = this.query(config, url);
+      return this.page(config, refunds.filter((refund) => refund.status === status));
+    }
+    const refund = refunds.find((item) => item.id === id)!;
+    Object.assign(refund, {
+      status: decision === "approve" ? "COMPLETED" : "REJECTED",
+      decidedBy: "admin",
+      note: body.note ?? null,
+      pointsRevoked: decision === "approve" ? 72 : 0,
+      items: refund.items.map((item) => ({ ...item, restock: body.restock?.includes(item.sku) ?? false })),
+    });
+    return this.ok(config, refund);
+  }
+
   private checkout(config: InternalAxiosRequestConfig, request: CheckoutRequest) {
     let journal = this.journals.find((j) => j.idempotencyKey === request.idempotencyKey);
     const idr = request.tenders.find((t) => t.currency === "IDR")?.amount ?? 0;
@@ -404,7 +760,7 @@ export class FakeBackend {
         totalDebit: request.totalAmount,
         entries: request.tenders.flatMap(({ currency, amount }) => [
           { id: `${id}-${currency}-d`, ownerId: "customer", accountType: "LIABILITY" as const, currency, entryType: "DEBIT" as const, amount },
-          { id: `${id}-${currency}-c`, ownerId: "merch-001", accountType: "REVENUE" as const, currency, entryType: "CREDIT" as const, amount },
+          { id: `${id}-${currency}-c`, ownerId: request.merchantId ?? "merch-001", accountType: "REVENUE" as const, currency, entryType: "CREDIT" as const, amount },
         ]),
       };
       request.tenders.forEach(({ currency, amount }) => {

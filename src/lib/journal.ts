@@ -28,11 +28,23 @@ export const TRANSACTION_TITLE: Record<ReferenceType, string> = {
   SETTLEMENT: "Pencairan ke toko",
 };
 
-function partyName(entry: JournalEntry, ownerId: string): string {
+/** The one store whose name is known, such as the one just paid. */
+export interface NamedStore {
+  merchantId: string;
+  name: string;
+}
+
+function partyName(
+  entry: JournalEntry,
+  ownerId: string,
+  store?: NamedStore | null,
+): string {
   if (entry.ownerId === ownerId) return "Dompet Anda";
+  if (entry.ownerId.startsWith("system-promo-")) return "Potongan voucher, ditanggung Kiosq";
   if (entry.ownerId.startsWith("system")) {
     return entry.accountType === "REVENUE" ? "Fee Kiosq" : "Kas Kiosq";
   }
+  if (entry.ownerId === store?.merchantId) return store.name;
   if (entry.accountType === "REVENUE") return `Toko ${entry.ownerId}`;
   return entry.ownerId;
 }
@@ -44,6 +56,7 @@ const sum = (lines: JournalLine[]) =>
 export function groupJournal(
   entries: JournalEntry[],
   ownerId: string,
+  store?: NamedStore | null,
 ): JournalGroup[] {
   const groups = new Map<Currency, JournalGroup>();
   for (const entry of entries) {
@@ -55,7 +68,7 @@ export function groupJournal(
     };
     group[entry.entryType === "DEBIT" ? "out" : "in"].push({
       id: entry.id,
-      party: partyName(entry, ownerId),
+      party: partyName(entry, ownerId, store),
       amount: entry.amount,
     });
     groups.set(entry.currency, group);

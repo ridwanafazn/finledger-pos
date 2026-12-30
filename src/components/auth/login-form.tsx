@@ -20,7 +20,7 @@ import { PasswordField } from "./password-field";
 
 const ROLE_ICON = {
   CUSTOMER: ShoppingBasket,
-  MERCHANT: Store,
+  FRANCHISE_OWNER: Store,
   ADMIN: ShieldCheck,
 };
 

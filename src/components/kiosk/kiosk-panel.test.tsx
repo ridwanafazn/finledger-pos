@@ -1,16 +1,14 @@
-import type { AxiosAdapter } from "axios";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WalletProvider } from "@/components/providers/wallet-provider";
-import { api } from "@/lib/api";
 import { clearCart } from "@/lib/cart";
-import { PRODUCTS } from "@/lib/catalog";
+import { chooseStore } from "@/lib/store";
 import { FakeBackend } from "@/test/backend";
 import { KioskPanel } from "./kiosk-panel";
 
-const RICE = PRODUCTS[0];
-const OPEN_KEY = "finledger.open_payment.customer";
+const RICE = "Beras Pandan Wangi";
+const OPEN_KEY = "finledger.open_order.customer";
 let backend: FakeBackend;
 let user: ReturnType<typeof userEvent.setup>;
 
@@ -28,10 +26,10 @@ const openKiosk = () =>
 const cart = () => within(screen.getByRole("complementary"));
 const button = (name: RegExp) => cart().getByRole("button", { name });
 const shelf = () =>
-  screen.getByRole("button", { name: new RegExp(`^${RICE.name}`) });
+  screen.findByRole("button", { name: new RegExp(`^${RICE}`) });
 
 async function addRiceAndPay() {
-  await user.click(shelf());
+  await user.click(await shelf());
   await waitFor(() => expect(button(/^Bayar/)).toBeEnabled());
   await user.click(button(/^Bayar/));
 }
@@ -39,7 +37,7 @@ async function addRiceAndPay() {
 describe("paying", () => {
   it("charges the balance and points, then shows the journal", async () => {
     openKiosk();
-    await user.click(shelf());
+    await user.click(await shelf());
     await user.click(await cart().findByRole("radio", { name: /Semua/ }));
     await user.click(button(/^Bayar Rp72\.000/));
 
@@ -67,13 +65,13 @@ describe("paying", () => {
   it("blocks a payment that the balance cannot cover", async () => {
     backend.balances = { IDR: 1_000, A_POIN: 0 };
     openKiosk();
-    await user.click(shelf());
+    await user.click(await shelf());
     expect(await cart().findByText(/Saldo kurang Rp71\.000/)).toBeVisible();
     expect(button(/^Bayar/)).toBeDisabled();
   });
 
-  it("keeps the cart and explains a refusal", async () => {
-    backend.failNext("/ledger/checkout", {
+  it("keeps the cart, explains a refusal, and gives the goods back", async () => {
+    backend.failNext("/pay", {
       status: 409,
       errorCode: "CONFLICT",
       detail: "Akun berstatus SUSPENDED",
@@ -82,42 +80,92 @@ describe("paying", () => {
     await addRiceAndPay();
     expect(await cart().findByText("Akun berstatus SUSPENDED")).toBeVisible();
     expect(button(/^Bayar/)).toBeEnabled();
+    expect(backend.orders[0].status).toBe("CANCELLED");
     expect(localStorage.getItem(OPEN_KEY)).toBeNull();
+  });
+
+  it("shows the new price before charging it", async () => {
+    openKiosk();
+    await user.click(await shelf());
+    backend.products[0].price = 75_000;
+    await waitFor(() => expect(button(/^Bayar/)).toBeEnabled());
+    await user.click(button(/^Bayar Rp72/));
+    expect(await cart().findByText(/Harga berubah/)).toBeVisible();
+    expect(backend.payments()).toHaveLength(0);
+    await user.click(await cart().findByRole("button", { name: /^Bayar Rp75\.000/ }));
+    expect(await cart().findByText(/Rp75\.000 berhasil/)).toBeVisible();
+  });
+
+  it("takes a voucher off the total, once the cart is large enough", async () => {
+    const coupon = { code: "X", description: null, endsAt: "2099-01-01T00:00:00", usedOrderId: null };
+    backend.coupons = [
+      { ...coupon, id: "c1", name: "Potongan 10 ribu", discountAmount: 10_000, minSpend: 50_000, usable: true },
+      { ...coupon, id: "c2", name: "Potongan besar", discountAmount: 50_000, minSpend: 500_000, usable: true },
+      { ...coupon, id: "c3", name: "Kopi susu", discountAmount: 0, minSpend: 0, usable: false },
+    ];
+    openKiosk();
+    await user.click(await shelf());
+    const select = await cart().findByRole("combobox", { name: "Pakai voucher" });
+    expect(within(select).getByRole("option", { name: /Potongan besar/ })).toBeDisabled();
+    expect(within(select).queryByRole("option", { name: /Kopi/ })).toBeNull();
+    await user.selectOptions(select, "c1");
+    await user.click(button(/^Bayar Rp62\.000/));
+    expect(await cart().findByText(/Rp62\.000 berhasil/)).toBeVisible();
+    expect(backend.balances.IDR).toBe(438_000);
+  });
+
+  it("asks for an address before delivering", async () => {
+    openKiosk();
+    await user.click(await shelf());
+    await user.click(cart().getByRole("radio", { name: "Antar ke alamat" }));
+    await waitFor(() => expect(button(/^Bayar/)).toBeEnabled());
+    await user.click(button(/^Bayar/));
+    expect(cart().getByLabelText("Alamat pengantaran")).toHaveFocus();
+    expect(backend.orders).toHaveLength(0);
+    await user.type(cart().getByLabelText("Alamat pengantaran"), "Jl. Otista 1");
+    await user.click(button(/^Bayar/));
+    expect(await cart().findByText(/disiapkan lalu diantar/)).toBeVisible();
+    expect(backend.orders[0].deliveryAddress).toBe("Jl. Otista 1");
+  });
+
+  it("does not let an admin shop, because orders belong to a wallet", async () => {
+    backend.asAdmin();
+    openKiosk();
+    await user.click(await shelf());
+    expect(await cart().findByText(/Akun admin tidak bisa belanja/)).toBeVisible();
+    expect(button(/^Bayar/)).toBeDisabled();
   });
 });
 
-describe("a payment without an answer", () => {
+/** The order is made first, then paid; either answer can get lost. */
+describe.each(["/orders", "/pay"])("no answer from %s", (step) => {
   it("is never charged twice when the backend had already processed it", async () => {
-    backend.failNext("/ledger/checkout", "lose-answer");
+    backend.failNext(step, "lose-answer");
     openKiosk();
     await addRiceAndPay();
 
     expect(await cart().findByText(/Kami belum tahu apakah Rp72\.000/)).toBeVisible();
     expect(cart().queryByRole("button", { name: /^Bayar/ })).toBeNull();
-    expect(backend.payments()).toHaveLength(1);
 
     await user.click(button(/Selesaikan pembayaran/));
     expect(await cart().findByText(/Rp72\.000 berhasil/)).toBeVisible();
+    expect(backend.orders).toHaveLength(1);
     expect(backend.payments()).toHaveLength(1);
     expect(backend.balances.IDR).toBe(428_000);
-    const keys = backend.requests
-      .filter((request) => request.url === "/ledger/checkout")
-      .map((request) => request.key);
-    expect(keys).toHaveLength(2);
-    expect(new Set(keys).size).toBe(1);
   });
 
   it("goes through on retry when the backend never saw it", async () => {
-    backend.failNext("/ledger/checkout", "unreachable");
+    backend.failNext(step, "unreachable");
     openKiosk();
     await addRiceAndPay();
     await user.click(await cart().findByRole("button", { name: /Selesaikan/ }));
     expect(await cart().findByText(/Rp72\.000 berhasil/)).toBeVisible();
+    expect(backend.orders).toHaveLength(1);
     expect(backend.payments()).toHaveLength(1);
   });
 
   it("survives a reload", async () => {
-    backend.failNext("/ledger/checkout", "lose-answer");
+    backend.failNext(step, "lose-answer");
     const { unmount } = openKiosk();
     await addRiceAndPay();
     await cart().findByText(/Kami belum tahu/);
@@ -130,85 +178,105 @@ describe("a payment without an answer", () => {
     expect(backend.payments()).toHaveLength(1);
   });
 
-  it("stays open while the first request is still being processed", async () => {
-    backend.failNext("/ledger/checkout", "lose-answer");
-    backend.failNext("/ledger/checkout", { status: 409, errorCode: "IDEMPOTENCY_REJECTED" });
-    openKiosk();
-    await addRiceAndPay();
-    await user.click(await cart().findByRole("button", { name: /Selesaikan/ }));
-    expect(await cart().findByText(/masih diproses/)).toBeVisible();
-    expect(localStorage.getItem(OPEN_KEY)).not.toBeNull();
-  });
-
   it("keeps items that were added while it was open", async () => {
-    backend.failNext("/ledger/checkout", "lose-answer");
+    backend.failNext(step, "lose-answer");
     openKiosk();
     await addRiceAndPay();
     await cart().findByText(/Kami belum tahu/);
-    await user.click(shelf());
+    await user.click(await shelf());
     await user.click(button(/Selesaikan pembayaran/));
     expect(await cart().findByText(/Rp72\.000 berhasil/)).toBeVisible();
     await user.click(button(/Belanja lagi/));
     expect(button(/^Bayar Rp72\.000/)).toBeVisible();
   });
-});
 
-describe("cancelling an uncertain payment", () => {
-  async function interrupt(fault: "lose-answer" | "unreachable") {
-    backend.failNext("/ledger/checkout", fault);
+  it("frees the cart when it is cancelled before it was paid", async () => {
+    backend.failNext(step, "unreachable");
     openKiosk();
     await addRiceAndPay();
-    await cart().findByText(/Kami belum tahu/);
-  }
-  function age(ms: number) {
-    const now = Date.now();
-    vi.spyOn(Date, "now").mockReturnValue(now + ms);
-  }
-
-  it("waits while the request could still be running", async () => {
-    await interrupt("unreachable");
-    await user.click(button(/Batalkan/));
-    expect(await cart().findByText(/mungkin masih diproses/)).toBeVisible();
-    expect(localStorage.getItem(OPEN_KEY)).not.toBeNull();
-  });
-
-  it("counts the wait from the end of a slow attempt", async () => {
-    const send = api.defaults.adapter as AxiosAdapter;
-    api.defaults.adapter = (config) => {
-      if (config.url === "/ledger/checkout") age(130_000);
-      return send(config);
-    };
-    await interrupt("unreachable");
-    await user.click(button(/Batalkan/));
-    expect(await cart().findByText(/mungkin masih diproses/)).toBeVisible();
-  });
-
-  it("frees the cart when no payment was recorded", async () => {
-    await interrupt("unreachable");
-    age(3 * 60_000);
-    await user.click(button(/Batalkan/));
+    await user.click(await cart().findByRole("button", { name: /Batalkan/ }));
     expect(await cart().findByText(/Saldo tidak terpotong/)).toBeVisible();
     expect(button(/^Bayar/)).toBeEnabled();
     expect(backend.payments()).toHaveLength(0);
+    expect(backend.orders.every((order) => order.status === "CANCELLED")).toBe(true);
+    expect(localStorage.getItem(OPEN_KEY)).toBeNull();
   });
+});
 
-  it("finds the payment behind more than a page of newer ones", async () => {
-    await interrupt("lose-answer");
-    const [payment] = backend.payments();
-    payment.createdAt = new Date().toISOString();
-    for (let i = 0; i < 120; i += 1) {
-      backend.journals.push({ ...payment, id: `n${i}`, idempotencyKey: `n${i}` });
-    }
-    age(3 * 60_000);
-    await user.click(button(/Batalkan/));
-    expect(await cart().findByText(/Rp72\.000 berhasil/)).toBeVisible();
-  });
-
+describe("cancelling an uncertain payment", () => {
   it("shows the receipt when it had been paid after all", async () => {
-    await interrupt("lose-answer");
-    age(3 * 60_000);
-    await user.click(button(/Batalkan/));
+    backend.failNext("/pay", "lose-answer");
+    openKiosk();
+    await addRiceAndPay();
+    await user.click(await cart().findByRole("button", { name: /Batalkan/ }));
     expect(await cart().findByText(/Rp72\.000 berhasil/)).toBeVisible();
     expect(backend.payments()).toHaveLength(1);
+  });
+
+  it("stays open while the backend does not answer", async () => {
+    backend.failNext("/pay", "lose-answer");
+    backend.failNext("/cancel", "unreachable");
+    openKiosk();
+    await addRiceAndPay();
+    await user.click(await cart().findByRole("button", { name: /Batalkan/ }));
+    expect(await cart().findByText(/tidak dapat dihubungi|Tidak ada respons/)).toBeVisible();
+    expect(localStorage.getItem(OPEN_KEY)).not.toBeNull();
+  });
+});
+
+describe("the shelf", () => {
+  it("sells what the store has, and nothing that ran out", async () => {
+    openKiosk();
+    expect(await screen.findByText(/Belanja dari/)).toHaveTextContent("Toko Melati, Bekasi");
+    expect(await screen.findByRole("button", { name: /^Chitato.*Habis/ })).toBeDisabled();
+    expect(screen.getByRole("link", { name: /^Indomie.*Sisa sedikit/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: /^Beras/ })).toHaveAttribute("href", "/produk/beras-pandan-5kg");
+  });
+
+  it("asks the backend once per pause in typing", async () => {
+    openKiosk();
+    await shelf();
+    const before = backend.count("/products?");
+    await user.type(screen.getByRole("searchbox"), "indomie");
+    await waitFor(() => expect(screen.queryByRole("link", { name: /^Beras/ })).toBeNull());
+    expect(screen.getByRole("link", { name: /^Indomie/ })).toBeVisible();
+    expect(backend.count("/products?")).toBe(before + 1);
+  });
+
+  it("adds the next page to the shelf", async () => {
+    for (let i = 0; i < 30; i += 1) {
+      const sku = `sim-${i}`;
+      backend.products.push({ ...backend.products[0], sku, name: `Barang ${i}` });
+      backend.stock["loc-toko-001"][sku] = 20;
+    }
+    openKiosk();
+    await shelf();
+    expect(screen.queryByRole("link", { name: /^Barang 29/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Tampilkan lebih banyak" }));
+    expect(await screen.findByRole("link", { name: /^Barang 29/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: /^Beras/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Tampilkan lebih banyak" })).toBeNull();
+  });
+
+  it("pays the chosen store", async () => {
+    chooseStore(backend.locations[1]);
+    openKiosk();
+    await addRiceAndPay();
+    expect(await cart().findByText(/Rp72\.000 berhasil/)).toBeVisible();
+    expect(backend.payments()[0].entries[1].ownerId).toBe("store-toko-002");
+  });
+
+  it("falls back to an open store when the remembered one has closed", async () => {
+    chooseStore({ ...backend.locations[1], id: "loc-tutup" });
+    openKiosk();
+    await waitFor(() => expect(screen.getByText(/Belanja dari/)).toHaveTextContent("Toko Melati"));
+  });
+
+  it("offers a retry when products cannot be loaded", async () => {
+    backend.failNext("/products?", { status: 503, detail: "Layanan sibuk" });
+    openKiosk();
+    expect(await screen.findByText(/Layanan sibuk/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Coba lagi" }));
+    expect(await shelf()).toBeEnabled();
   });
 });

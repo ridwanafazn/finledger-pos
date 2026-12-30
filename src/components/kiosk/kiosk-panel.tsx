@@ -4,11 +4,17 @@ import { useState } from "react";
 import { useWalletContext } from "@/components/providers/wallet-provider";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
-import { cartCount, cartTotal, removePaid, useCart } from "@/lib/cart";
+import {
+  cartCount,
+  cartTotal,
+  refreshPrices,
+  removePaid,
+  useCart,
+} from "@/lib/cart";
 import { formatMoney } from "@/lib/format";
 import { useOpenPayment, type PaymentOutcome } from "@/lib/payment";
 import type {
-  CheckoutResponse,
+  OrderResponse,
   PageResponse,
   TransactionSummaryResponse,
 } from "@/types/api";
@@ -36,7 +42,7 @@ async function isRewarded(transactionId: string): Promise<boolean> {
 }
 
 interface Paid {
-  result: CheckoutResponse;
+  order: OrderResponse;
   points: PointsState;
   /** Items left in the cart; when that changes, a new purchase has begun. */
   remaining: number;
@@ -64,7 +70,7 @@ export function KioskPanel() {
       }
     }
     setPaid((current) =>
-      current?.result.transactionId === transactionId
+      current?.order.paymentTransactionId === transactionId
         ? { ...current, points }
         : current,
     );
@@ -73,17 +79,23 @@ export function KioskPanel() {
   function handleOutcome(outcome: PaymentOutcome) {
     setJustInterrupted(outcome.kind === "unknown");
     setNotice(outcome.kind === "rejected" ? outcome.message : null);
+    if (outcome.kind === "rejected" && outcome.errorCode === "PRICE_CHANGED") {
+      setNotice("Harga berubah. Periksa total yang baru, lalu bayar lagi.");
+      void refreshPrices();
+    }
     if (outcome.kind !== "paid") return;
 
-    const { response, items } = outcome;
-    const earned = Boolean(response.pointsEarned);
+    const { order } = outcome;
+    const earned = order.pointsEarned > 0;
     setPaid({
-      result: response,
+      order,
       points: earned ? "pending" : "none",
-      remaining: cartCount(removePaid(items)),
+      remaining: cartCount(removePaid(order.items)),
     });
     void refresh();
-    if (earned) void trackPoints(response.transactionId);
+    if (earned && order.paymentTransactionId) {
+      void trackPoints(order.paymentTransactionId);
+    }
   }
 
   function closeReceipt() {
@@ -108,7 +120,7 @@ export function KioskPanel() {
     />
   ) : receipt ? (
     <Receipt
-      result={receipt.result}
+      order={receipt.order}
       points={receipt.points}
       onDone={closeReceipt}
     />
@@ -150,7 +162,7 @@ export function KioskPanel() {
               {open ? "Pembayaran belum pasti" : `Keranjang, ${count} barang`}
             </span>
             <span className="tabular-nums">
-              {formatMoney(open ? open.request.totalAmount : total, "IDR")}
+              {formatMoney(open ? open.request.expectedTotal : total, "IDR")}
             </span>
           </button>
         </div>

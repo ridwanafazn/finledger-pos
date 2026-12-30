@@ -41,6 +41,14 @@ export function formatDateTime(iso: string): string {
   }).format(date);
 }
 
+/** A calendar day such as 2027-03-01, which has no time zone. */
+export function formatDate(day: string): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(
+    new Date(year, month - 1, date),
+  );
+}
+
 export function formatTime(iso: string): string {
   const date = parseBackendDate(iso);
   if (Number.isNaN(date.getTime())) return "—";

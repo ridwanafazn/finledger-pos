@@ -1,50 +1,39 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { api, toApiProblem } from "@/lib/api";
+import { api, toApiProblem, withIdempotencyKey } from "@/lib/api";
 import { getWalletOwnerId } from "@/lib/auth";
-import { parseBackendDate } from "@/lib/format";
-import type {
-  ApiProblem,
-  CheckoutRequest,
-  CheckoutResponse,
-  PageResponse,
-  TransactionSummaryResponse,
-} from "@/types/api";
+import { cancelOrder, fetchOrder, payOrder } from "@/lib/orders";
+import type { ApiProblem, OrderRequest, OrderResponse } from "@/types/api";
 
 /**
- * A payment whose outcome is not known yet. It is written before the request
- * leaves and removed only by a definite answer, so a timeout, a crash or a
- * reload always retries the same payment with the same key. The backend charges
- * a key at most once.
+ * A purchase whose outcome is not known yet: an order is made, then paid. It is
+ * written before the first request leaves and removed only by a definite answer,
+ * so a timeout, a crash or a reload always goes on with the same order. The
+ * backend makes one order per key and charges an order at most once.
  */
 export interface OpenPayment {
-  request: CheckoutRequest;
-  items: Array<{ productId: string; qty: number }>;
-  /** Start of the first attempt, epoch milliseconds. */
-  startedAt: number;
-  /** Last moment a request may still have been under way. */
-  sentAt: number;
+  key: string;
+  request: OrderRequest;
+  tender: { idr: number; points: number };
+  /** Known once the backend has confirmed the order. */
+  orderId?: string;
 }
 
 export type PaymentOutcome =
-  | { kind: "paid"; response: CheckoutResponse; items: OpenPayment["items"] }
-  | { kind: "rejected"; message: string }
+  | { kind: "paid"; order: OrderResponse }
+  | { kind: "rejected"; message: string; errorCode?: string }
   | { kind: "unknown"; message: string };
 
 type Phase = "idle" | "paying" | "checking";
 
-/** By then an earlier request has either finished or died with its server. */
-const SETTLE_MS = 2 * 60_000;
-
 let phase: Phase = "idle";
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
 
 function setPhase(next: Phase) {
   phase = next;
-  notify();
+  listeners.forEach((listener) => listener());
 }
 
-const storageKey = () => `finledger.open_payment.${getWalletOwnerId()}`;
+const storageKey = () => `finledger.open_order.${getWalletOwnerId()}`;
 const readRaw = () => window.localStorage.getItem(storageKey());
 
 function parse(raw: string | null): OpenPayment | null {
@@ -75,145 +64,124 @@ export function useOpenPayment(): { payment: OpenPayment | null; phase: Phase } 
   return { payment: useMemo(() => parse(raw), [raw]), phase: current };
 }
 
-function describe(problem: ApiProblem): string {
-  return problem.detail ?? problem.title;
+/** Whether the answer says nothing about the fate of the purchase. */
+function isInconclusive({ status }: ApiProblem) {
+  // 401, 403 and 429 are refused at the door; an earlier attempt may have worked.
+  return status === 0 || status >= 500 || [401, 403, 408, 429].includes(status);
 }
 
-/** Whether the answer says nothing about the fate of the payment. */
-function isInconclusive({ status, errorCode }: ApiProblem, retry: boolean) {
-  if (status === 0 || status === 408 || status >= 500) return true;
-  if (errorCode === "IDEMPOTENCY_REJECTED") return true;
-  // Refused at the door: this attempt did nothing, but an earlier one may have.
-  return retry && [401, 403, 429].includes(status);
+const rejected = (problem: ApiProblem): PaymentOutcome => ({
+  kind: "rejected",
+  message: problem.detail ?? problem.title,
+  errorCode: problem.errorCode,
+});
+
+const CANCELLED: PaymentOutcome = {
+  kind: "rejected",
+  message: "Pembayaran dibatalkan. Saldo tidak terpotong.",
+};
+
+async function makeOrder(payment: OpenPayment): Promise<OrderResponse> {
+  const { data } = await api.post<OrderResponse>("/orders", payment.request, {
+    ...withIdempotencyKey(payment.key),
+    skipErrorToast: true,
+  });
+  return data;
 }
 
-async function send(
-  payment: OpenPayment,
-  next: Exclude<Phase, "idle">,
-): Promise<PaymentOutcome> {
-  const slot = storageKey();
-  const save = () =>
-    window.localStorage.setItem(
-      slot,
-      JSON.stringify({ ...payment, sentAt: Date.now() }),
-    );
-  save();
-  setPhase(next);
-
+/** Gives the goods back, unless the order turns out to be paid after all. */
+async function abandon(orderId: string, reason: PaymentOutcome): Promise<PaymentOutcome> {
   try {
-    const { data } = await api.post<CheckoutResponse>(
-      "/ledger/checkout",
-      payment.request,
-      {
-        headers: { "X-Idempotency-Key": payment.request.idempotencyKey },
-        skipErrorToast: true,
-      },
-    );
-    window.localStorage.removeItem(slot);
-    return { kind: "paid", response: data, items: payment.items };
+    await cancelOrder(orderId);
+    return reason;
+  } catch (caught) {
+    if (isInconclusive(toApiProblem(caught))) throw caught;
+    const order = await fetchOrder(orderId);
+    return order.paymentTransactionId ? { kind: "paid", order } : reason;
+  }
+}
+
+async function finish(payment: OpenPayment, save: (id: string) => void): Promise<PaymentOutcome> {
+  let orderId = payment.orderId;
+  if (!orderId) {
+    try {
+      orderId = (await makeOrder(payment)).id;
+    } catch (caught) {
+      const problem = toApiProblem(caught);
+      if (isInconclusive(problem)) throw caught;
+      return rejected(problem);
+    }
+    save(orderId);
+  }
+  try {
+    return { kind: "paid", order: await payOrder(orderId, payment.tender) };
   } catch (caught) {
     const problem = toApiProblem(caught);
-    if (isInconclusive(problem, next === "checking")) {
-      // An attempt can last minutes, and the backend may outlive our timeout.
-      const stored = parse(window.localStorage.getItem(slot));
-      if (stored?.request.idempotencyKey === payment.request.idempotencyKey) {
-        save();
-      }
-      return {
-        kind: "unknown",
-        message:
-          problem.errorCode === "IDEMPOTENCY_REJECTED"
-            ? "Pembayaran masih diproses. Coba lagi sebentar."
-            : describe(problem),
-      };
-    }
+    if (isInconclusive(problem)) throw caught;
+    return abandon(orderId, rejected(problem));
+  }
+}
+
+/** Runs one attempt and forgets the purchase only after a definite answer. */
+async function attempt(
+  payment: OpenPayment,
+  next: Exclude<Phase, "idle">,
+  action: (save: (id: string) => void) => Promise<PaymentOutcome>,
+): Promise<PaymentOutcome> {
+  const slot = storageKey();
+  const write = (value: OpenPayment) =>
+    window.localStorage.setItem(slot, JSON.stringify(value));
+  write(payment);
+  setPhase(next);
+  try {
+    const outcome = await action((orderId) => write({ ...payment, orderId }));
     window.localStorage.removeItem(slot);
-    return { kind: "rejected", message: describe(problem) };
+    return outcome;
+  } catch (caught) {
+    const problem = toApiProblem(caught);
+    return { kind: "unknown", message: problem.detail ?? problem.title };
   } finally {
     setPhase("idle");
   }
 }
 
-/** Starts a new payment, unless one is still open: that one goes first. */
-export async function pay(
-  request: CheckoutRequest,
-  items: OpenPayment["items"],
-): Promise<PaymentOutcome> {
+/** Starts a new purchase, unless one is still open: that one goes first. */
+export async function pay(payment: OpenPayment): Promise<PaymentOutcome> {
   if (phase !== "idle" || parse(readRaw())) {
     return {
       kind: "unknown",
       message: "Selesaikan dulu pembayaran sebelumnya.",
     };
   }
-  return send({ request, items, startedAt: Date.now(), sentAt: 0 }, "paying");
+  return attempt(payment, "paying", (save) => finish(payment, save));
 }
 
-/** Sends the open payment again. If it already went through, nothing is charged. */
+/** Goes on with the open purchase. If it was already paid, nothing is charged. */
 export async function resumePayment(): Promise<PaymentOutcome | null> {
   const payment = parse(readRaw());
   if (!payment || phase !== "idle") return null;
-  return send(payment, "checking");
+  return attempt(payment, "checking", (save) => finish(payment, save));
 }
 
-/** Looks for the payment in the ledger, newest first, back to when it began. */
-async function isRecorded(payment: OpenPayment): Promise<boolean> {
-  const size = 100;
-  // An hour of slack, because this clock and the server's may differ.
-  const oldest = payment.startedAt - 60 * 60_000;
-  for (let page = 0; ; page += 1) {
-    const { data } = await api.get<PageResponse<TransactionSummaryResponse>>(
-      "/ledger/transactions",
-      {
-        params: { referenceType: "PAYMENT", page, size },
-        skipErrorToast: true,
-      },
-    );
-    const { content } = data;
-    if (
-      content.some(
-        (item) => item.idempotencyKey === payment.request.idempotencyKey,
-      )
-    ) {
-      return true;
-    }
-    const last = content.at(-1);
-    if (
-      !last ||
-      content.length < size ||
-      parseBackendDate(last.createdAt).getTime() < oldest
-    ) {
-      return false;
-    }
-  }
-}
-
-/** Drops the open payment, but only once it is certain that it never happened. */
+/**
+ * Cancels the open purchase. The backend decides: once the order is cancelled, a
+ * payment that is still under way is refused, and a paid order stays paid.
+ */
 export async function cancelPayment(): Promise<PaymentOutcome | null> {
   const payment = parse(readRaw());
   if (!payment || phase !== "idle") return null;
-
-  if (Date.now() - payment.sentAt < SETTLE_MS) {
-    return {
-      kind: "unknown",
-      message:
-        "Pembayaran baru saja dikirim dan mungkin masih diproses. Coba batalkan lagi dua menit lagi.",
-    };
-  }
-
-  setPhase("checking");
-  let recorded: boolean;
-  try {
-    recorded = await isRecorded(payment);
-  } catch (caught) {
-    return { kind: "unknown", message: describe(toApiProblem(caught)) };
-  } finally {
-    setPhase("idle");
-  }
-
-  // Already paid: the same key returns the original receipt.
-  if (recorded) return send(payment, "checking");
-
-  window.localStorage.removeItem(storageKey());
-  notify();
-  return { kind: "rejected", message: "Pembayaran dibatalkan. Saldo tidak terpotong." };
+  return attempt(payment, "checking", async (save) => {
+    let { orderId } = payment;
+    if (!orderId) {
+      // The same key returns the order if the lost request did make one.
+      try {
+        orderId = (await makeOrder(payment)).id;
+      } catch (caught) {
+        if (isInconclusive(toApiProblem(caught))) throw caught;
+        return CANCELLED;
+      }
+      save(orderId);
+    }
+    return abandon(orderId, CANCELLED);
+  });
 }

@@ -6,22 +6,19 @@ import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   KeyRound,
-  Landmark,
   LogOut,
   ReceiptText,
   ShieldCheck,
-  Ticket,
-  Undo2,
-  UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfile } from "@/hooks/use-profile";
-import { useIsAdmin, useUsername } from "@/hooks/use-session";
+import { useCanShop, useIsAdmin, useIsReadOnly, useRoles, useUsername } from "@/hooks/use-session";
 import { endSession } from "@/lib/api";
 import { clearCart } from "@/lib/cart";
-import { roleNames } from "@/lib/users";
+import { GROUPS, STAFF_PAGES } from "@/lib/navigation";
+import { placeNames, roleNames } from "@/lib/users";
 import { PasswordDialog } from "./password-dialog";
 
 const LINKS = [
@@ -39,40 +36,26 @@ const LINKS = [
   },
 ];
 
-const ADMIN_LINKS = [
-  {
-    href: "/pengembalian",
-    icon: Undo2,
-    title: "Pengembalian",
-    detail: "Kembalikan uang dan poin dari satu belanja",
-  },
-  {
-    href: "/settlement",
-    icon: Landmark,
-    title: "Pencairan ke toko",
-    detail: "Hitung hasil penjualan toko per periode, lalu bayar",
-  },
-  {
-    href: "/voucher",
-    icon: Ticket,
-    title: "Voucher",
-    detail: "Buat hadiah untuk ditukar dengan A-Poin",
-  },
-  {
-    href: "/pengguna",
-    icon: UsersRound,
-    title: "Pengguna",
-    detail: "Tambah akun, reset password, atau nonaktifkan",
-  },
-];
-
 export function AccountPanel() {
   const router = useRouter();
   const username = useUsername();
+  const readOnly = useIsReadOnly();
   const { profile, loading } = useProfile();
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState(false);
-  const links = useIsAdmin() ? [...LINKS, ...ADMIN_LINKS] : LINKS;
+  const canShop = useCanShop();
+  const admin = useIsAdmin();
+  const roles = useRoles();
+  const pages = STAFF_PAGES.filter(
+    (page) => admin || page.roles.some((role) => roles.includes(role)),
+  );
+  const groups = [
+    { name: null, links: canShop ? LINKS : [] },
+    ...GROUPS.map((name) => ({
+      name,
+      links: pages.filter((page) => page.group === name),
+    })),
+  ].filter(({ links }) => links.length);
 
   function handleLogout() {
     endSession();
@@ -89,6 +72,9 @@ export function AccountPanel() {
           ["Nama", profile?.fullName || username],
           ["Email", profile?.email],
           ["Peran", profile && roleNames(profile.roles)],
+          ...(profile && placeNames(profile)
+            ? [["Lokasi", placeNames(profile)]]
+            : []),
         ].map(([label, value]) => (
           <div
             key={label}
@@ -106,23 +92,32 @@ export function AccountPanel() {
         ))}
       </dl>
 
-      <ul className="mt-8 border-t border-border">
-        {links.map((link) => (
-          <li key={link.href} className="border-b border-border">
-            <Link
-              href={link.href}
-              className="flex min-h-18 items-center justify-between gap-4 px-3 py-3 transition-colors duration-150 hover:bg-label"
-            >
-              <link.icon aria-hidden="true" className="size-6 shrink-0" />
-              <span className="flex-1">
-                <span className="block font-bold">{link.title}</span>
-                <span className="block text-sm">{link.detail}</span>
-              </span>
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {groups.map(({ name, links }) => (
+        <section key={name} aria-labelledby={name ? `group-${name}` : undefined} className="mt-8">
+          {name ? (
+            <h2 id={`group-${name}`} className="mb-2 text-xl font-bold">
+              {name}
+            </h2>
+          ) : null}
+          <ul className="border-t border-border">
+            {links.map((link) => (
+              <li key={link.href} className="border-b border-border">
+                <Link
+                  href={link.href}
+                  className="flex min-h-18 items-center justify-between gap-4 px-3 py-3 transition-colors duration-150 hover:bg-label"
+                >
+                  <link.icon aria-hidden="true" className="size-6 shrink-0" />
+                  <span className="flex-1">
+                    <span className="block font-bold">{link.title}</span>
+                    <span className="block text-sm">{link.detail}</span>
+                  </span>
+                  <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
       {changed ? (
         <Notice tone="ok" className="mt-8">
@@ -130,16 +125,18 @@ export function AccountPanel() {
         </Notice>
       ) : null}
       <div className="mt-8 flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          onClick={() => {
-            setChanged(false);
-            setChanging(true);
-          }}
-        >
-          <KeyRound aria-hidden="true" className="size-4.5" />
-          Ganti password
-        </Button>
+        {readOnly ? null : (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setChanged(false);
+              setChanging(true);
+            }}
+          >
+            <KeyRound aria-hidden="true" className="size-4.5" />
+            Ganti password
+          </Button>
+        )}
         <Button variant="outline" onClick={handleLogout}>
           <LogOut aria-hidden="true" className="size-4.5" />
           Keluar dari akun

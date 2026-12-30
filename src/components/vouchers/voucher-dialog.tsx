@@ -82,6 +82,12 @@ export function VoucherDialog({
             {[
               ["Kode", voucher.code],
               ["Harga", formatMoney(voucher.pointsCost, "A_POIN")],
+              ...(voucher.discountAmount
+                ? [
+                    ["Potongan", formatMoney(voucher.discountAmount, "IDR")],
+                    ["Belanja minimal", formatMoney(voucher.minSpend ?? 0, "IDR")],
+                  ]
+                : []),
               [
                 "Sudah ditukar",
                 `${formatNumber(voucher.totalQuota - voucher.remainingQuota)} dari ${formatNumber(voucher.totalQuota)}`,

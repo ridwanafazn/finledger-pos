@@ -11,7 +11,7 @@
 export interface DemoAccount {
   username: string;
   password: string;
-  role: "CUSTOMER" | "MERCHANT" | "ADMIN";
+  role: "CUSTOMER" | "FRANCHISE_OWNER" | "ADMIN";
   title: string;
   description: string;
 }
@@ -28,16 +28,16 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     username: "merchant",
     password: process.env.NEXT_PUBLIC_DEMO_MERCHANT_PASSWORD ?? "merchant123",
-    role: "MERCHANT",
-    title: "Merchant",
-    description: "Lihat aplikasi dari sisi toko",
+    role: "FRANCHISE_OWNER",
+    title: "Pemilik toko",
+    description: "Pemilik toko waralaba yang juga bisa belanja",
   },
   {
     username: "admin",
     password: process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD ?? "admin123",
     role: "ADMIN",
     title: "Admin",
-    description: "Akses penuh, termasuk uji bukti dan rekonsiliasi",
+    description: "Lihat semua data dan jalankan uji bukti, tanpa bisa mengubah",
   },
 ];
 

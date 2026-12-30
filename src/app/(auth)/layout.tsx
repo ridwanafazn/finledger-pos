@@ -1,7 +1,7 @@
 import { JournalView } from "@/components/journal/journal-view";
 import { ProductPhoto } from "@/components/kiosk/product-photo";
 import { BrandMark } from "@/components/layout/brand-mark";
-import { PRODUCTS } from "@/lib/catalog";
+import { SAMPLE_PRODUCTS } from "@/lib/catalog";
 import type { JournalEntry } from "@/lib/journal";
 
 /** The same four entries the backend writes for a two-tender payment. */
@@ -52,9 +52,9 @@ export default function AuthLayout({
                 Contoh belanja Rp138.500
               </figcaption>
               <div className="grid w-40 shrink-0 grid-cols-3 gap-2 tall:w-auto">
-                {PRODUCTS.slice(0, 3).map((product) => (
+                {SAMPLE_PRODUCTS.map((product) => (
                   <ProductPhoto
-                    key={product.id}
+                    key={product.imageUrl}
                     product={product}
                     eager
                     sizes="130px"

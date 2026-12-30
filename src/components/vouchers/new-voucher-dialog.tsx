@@ -29,6 +29,8 @@ function emptyForm(): VoucherForm {
     name: "",
     description: "",
     points: "",
+    discount: "",
+    minSpend: "",
     quota: "",
     from: toInputValue(new Date(now)),
     to: toInputValue(new Date(now + 30 * 24 * 60 * MINUTE)),
@@ -36,13 +38,15 @@ function emptyForm(): VoucherForm {
 }
 
 const HINTS: Partial<Record<keyof VoucherForm, string>> = {
-  name: "Hadiahnya, misalnya Kopi susu dingin.",
-  code: "Ditunjukkan pelanggan di kasir, misalnya KOPI-SUSU.",
+  name: "Misalnya Kopi susu dingin atau Potongan Rp10.000.",
+  code: "Untuk hadiah barang, ditunjukkan di kasir. Misalnya KOPI-SUSU.",
   description: "Tampil ke pelanggan di bawah nama voucher.",
+  discount: "Memotong total belanja. Kosongkan untuk hadiah barang.",
+  minSpend: "Belanja paling sedikit supaya potongan berlaku.",
   quota: "Satu akun hanya bisa menukar sekali.",
 };
 
-const ORDER = ["name", "code", "points", "quota", "from", "to"] as const;
+const ORDER = ["name", "code", "points", "quota", "discount", "minSpend", "from", "to"] as const;
 
 export function NewVoucherDialog({
   onCreated,
@@ -99,6 +103,8 @@ export function NewVoucherDialog({
           description: values.description.trim() || undefined,
           pointsCost: Number(values.points),
           totalQuota: Number(values.quota),
+          discountAmount: Number(values.discount) || undefined,
+          minSpend: Number(values.minSpend) || undefined,
           startsAt: toBackendDate(new Date(values.from)),
           endsAt: toBackendDate(new Date(values.to)),
         }),
@@ -179,6 +185,19 @@ export function NewVoucherDialog({
               <Label htmlFor="voucher-quota">Kuota</Label>
               <Input required inputMode="numeric" autoComplete="off" {...field("quota")} />
               {hint("quota")}
+            </div>
+            <div className="grid content-start gap-1.5">
+              <Label htmlFor="voucher-discount">
+                Potongan rupiah{" "}
+                <span className="font-normal text-ink-500">(boleh kosong)</span>
+              </Label>
+              <Input inputMode="numeric" autoComplete="off" {...field("discount")} />
+              {hint("discount")}
+            </div>
+            <div className="grid content-start gap-1.5">
+              <Label htmlFor="voucher-minSpend">Belanja minimal</Label>
+              <Input inputMode="numeric" autoComplete="off" {...field("minSpend")} />
+              {hint("minSpend")}
             </div>
             <div className="grid min-w-0 content-start gap-1.5">
               <Label htmlFor="voucher-from">Mulai</Label>

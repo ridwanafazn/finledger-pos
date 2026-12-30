@@ -178,7 +178,11 @@ export function LedgerPanel() {
                         <span className="block break-words text-xs">
                           {admin && item.ownerId ? `${item.ownerId}, ` : null}
                           {formatDateTime(item.createdAt)}
-                          {item.reversedById ? ", sudah dikembalikan" : null}
+                          {item.reversedById
+                            ? ", sudah dikembalikan"
+                            : item.refundedAmount
+                              ? ", dikembalikan sebagian"
+                              : null}
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2 font-bold tabular-nums">

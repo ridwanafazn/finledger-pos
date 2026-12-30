@@ -6,7 +6,8 @@ import { CircleCheck, Coins } from "lucide-react";
 import { JournalPanel } from "@/components/journal/journal-panel";
 import { Button } from "@/components/ui/button";
 import { formatMoney, formatNumber } from "@/lib/format";
-import type { CheckoutResponse } from "@/types/api";
+import { useStoredStore } from "@/lib/store";
+import type { OrderResponse } from "@/types/api";
 
 export type PointsState = "none" | "pending" | "credited" | "late";
 
@@ -25,14 +26,15 @@ function pointsMessage(state: PointsState, earned: number): string {
 }
 
 export function Receipt({
-  result,
+  order,
   points,
   onDone,
 }: {
-  result: CheckoutResponse;
+  order: OrderResponse;
   points: PointsState;
   onDone: () => void;
 }) {
+  const store = useStoredStore();
   const heading = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -50,21 +52,32 @@ export function Receipt({
         >
           <CircleCheck aria-hidden="true" className="size-6 shrink-0 text-ok" />
           <span>
-            Pembayaran {formatMoney(result.totalAmount, "IDR")} berhasil
+            Pembayaran {formatMoney(order.total, "IDR")} berhasil
           </span>
         </p>
-        <JournalPanel transactionId={result.transactionId} />
+        <p className="mb-4 text-sm">
+          Pesanan <span className="font-bold">{order.orderNumber}</span>{" "}
+          {order.fulfillment === "DELIVERY"
+            ? "akan disiapkan lalu diantar."
+            : `akan disiapkan di ${order.store.name}. Sebutkan nomor ini saat mengambil.`}
+        </p>
+        {order.paymentTransactionId ? (
+          <JournalPanel
+            transactionId={order.paymentTransactionId}
+            store={store}
+          />
+        ) : null}
         <p
           role="status"
           className="mt-3 flex items-center gap-2.5 rounded-md border border-border px-3.5 py-3 text-sm"
         >
           <Coins aria-hidden="true" className="size-5 shrink-0 text-poin" />
-          {pointsMessage(points, result.pointsEarned ?? 0)}
+          {pointsMessage(points, order.pointsEarned)}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 border-t border-border px-5 py-4">
         <Button variant="outline" size="lg" asChild>
-          <Link href={`/ledger?tx=${result.transactionId}`}>Buka riwayat</Link>
+          <Link href={`/pesanan/${order.id}`}>Lihat pesanan</Link>
         </Button>
         <Button size="lg" onClick={onDone}>
           Belanja lagi

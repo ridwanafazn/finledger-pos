@@ -97,3 +97,30 @@ it("asks for another reset when the temporary password never arrives", async () 
   expect(await screen.findByText("sementara2")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("gives a role together with its location", async () => {
+  openAsAdmin();
+  await click(/^sari/);
+  await click("Ubah peran");
+  await userEvent.click(screen.getByRole("checkbox", { name: /^Petugas toko/ }));
+  await click("Simpan peran");
+  expect(screen.getByText("Pilih lokasi untuk Petugas toko.")).toBeVisible();
+  expect(backend.count("/roles")).toBe(0);
+
+  const places = within(await screen.findByRole("group", { name: "Lokasi Petugas toko" }));
+  expect(places.queryByText("DC Cikarang")).toBeNull();
+  await userEvent.click(await places.findByRole("checkbox", { name: /Toko Kenanga/ }));
+  await click("Simpan peran");
+  expect(await screen.findByRole("button", { name: "Ubah peran" })).toBeVisible();
+  expect(backend.users[1].roles).toEqual(["CUSTOMER", "STORE_STAFF"]);
+  expect(within(screen.getByRole("dialog")).getByText("Toko Kenanga")).toBeVisible();
+});
+
+it("only offers franchise stores to a franchise owner", async () => {
+  openAsAdmin();
+  await click("Tambah pengguna");
+  await userEvent.click(screen.getByRole("checkbox", { name: /^Pemilik waralaba/ }));
+  const places = within(screen.getByRole("group", { name: "Lokasi Pemilik waralaba" }));
+  expect(await places.findByText("Toko Melati")).toBeVisible();
+  expect(places.queryByText("Toko Kenanga")).toBeNull();
+});

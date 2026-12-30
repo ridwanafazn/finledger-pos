@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Coins,
   ReceiptText,
+  ShoppingBag,
   Store,
   UserRound,
   Wallet,
@@ -19,16 +20,23 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
+import { useCanShop, useIsAdmin, useIsReadOnly, useRoles } from "@/hooks/use-session";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { STAFF_PAGES } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { BootScreen } from "./boot-screen";
 import { BrandMark } from "./brand-mark";
 
-const NAV = [
+const SHOP = [
   { href: "/", label: "Belanja", icon: Store },
+  { href: "/pesanan", label: "Pesanan", icon: ShoppingBag },
   { href: "/ledger", label: "Riwayat", icon: ReceiptText },
-  { href: "/akun", label: "Akun", icon: UserRound },
 ];
+const ACCOUNT = [{ href: "/akun", label: "Akun", icon: UserRound }];
+
+/** A detail page counts as part of its list. */
+const isCurrent = (pathname: string, href: string) =>
+  pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
 function Balance({
   icon: Icon,
@@ -55,7 +63,27 @@ function Balance({
   );
 }
 
+/**
+ * Pages for the signed-in user; the first one is where they start. Without a
+ * wallet there is nothing to buy with. What does not fit is under Akun, and
+ * that is where admins find all staff pages.
+ */
+function useNav() {
+  const shop = useCanShop();
+  const admin = useIsAdmin();
+  const roles = useRoles();
+  return [
+    // An admin has no orders of their own.
+    ...(shop ? SHOP.filter(({ href }) => !admin || href !== "/pesanan") : []),
+    ...STAFF_PAGES.filter(({ bar }) => bar.some((role) => roles.includes(role))),
+  ]
+    .slice(0, 4)
+    .concat(ACCOUNT);
+}
+
 function Header({ pathname }: { pathname: string }) {
+  const nav = useNav();
+  const canShop = useCanShop();
   const { idr, points, loading } = useWalletContext();
   const fallback = loading ? null : "Belum ada";
   // The first page has the splash; the mark only moves on later page changes.
@@ -67,8 +95,8 @@ function Header({ pathname }: { pathname: string }) {
     <header className="bg-label">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:gap-x-10 px-4 py-3.5 sm:px-6">
         <Link
-          href="/"
-          aria-label="Kiosq, ke halaman belanja"
+          href={nav[0].href}
+          aria-label="Kiosq, ke halaman utama"
           className="flex min-h-11 items-center"
         >
           <BrandMark
@@ -80,11 +108,11 @@ function Header({ pathname }: { pathname: string }) {
           aria-label="Navigasi utama"
           className="hidden flex-1 gap-1 lg:flex"
         >
-          {NAV.map(({ href, label, icon: Icon }) => (
+          {nav.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              aria-current={pathname === href ? "page" : undefined}
+              aria-current={isCurrent(pathname, href) ? "page" : undefined}
               className="flex min-h-11 items-center gap-2 rounded-md px-4 text-sm font-bold transition-colors duration-150 hover:bg-label-hover aria-[current=page]:bg-ink-900 aria-[current=page]:text-white"
             >
               <Icon aria-hidden="true" className="size-4.5" />
@@ -92,7 +120,7 @@ function Header({ pathname }: { pathname: string }) {
             </Link>
           ))}
         </nav>
-        <dl className="flex gap-5 sm:gap-7">
+        <dl className={cn("flex gap-5 sm:gap-7", !canShop && "hidden")}>
           <Balance
             icon={Wallet}
             label="Saldo"
@@ -147,8 +175,18 @@ function WalletNotice({ pathname }: { pathname: string }) {
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const authenticated = useAuthGuard();
+  const readOnly = useIsReadOnly();
+  const canShop = useCanShop();
+  const nav = useNav();
+  const router = useRouter();
+  const misplaced = pathname === "/" && !canShop;
+  const home = nav[0].href;
 
-  if (authenticated === false) {
+  useEffect(() => {
+    if (misplaced) router.replace(home);
+  }, [home, misplaced, router]);
+
+  if (authenticated === false || misplaced) {
     return <BootScreen />;
   }
 
@@ -161,7 +199,15 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         Langsung ke isi halaman
       </a>
       <Header pathname={pathname} />
-      <WalletNotice pathname={pathname} />
+      {readOnly ? (
+        <p className="mx-auto max-w-7xl px-4 pt-4 text-sm font-semibold sm:px-6">
+          Akun demo ini bisa melihat semua data dan menjalankan uji di Pusat
+          bukti, tetapi tidak bisa mengubah apa pun. Untuk belanja, masuk
+          sebagai Customer.
+        </p>
+      ) : (
+        <WalletNotice pathname={pathname} />
+      )}
       <main id="konten" tabIndex={-1} className="outline-none">
         {children}
       </main>
@@ -169,9 +215,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         aria-label="Navigasi bawah"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
+        <div className="mx-auto grid max-w-md auto-cols-fr grid-flow-col">
+          {nav.map(({ href, label, icon: Icon }) => {
+            const active = isCurrent(pathname, href);
             return (
               <Link
                 key={href}
