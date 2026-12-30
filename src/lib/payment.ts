@@ -89,6 +89,9 @@ async function makeOrder(payment: OpenPayment): Promise<OrderResponse> {
   return data;
 }
 
+const ASK_TIMES = 5;
+const ASK_EVERY_MS = 2_000;
+
 /** Gives the goods back, unless the order turns out to be paid after all. */
 async function abandon(orderId: string, reason: PaymentOutcome): Promise<PaymentOutcome> {
   try {
@@ -97,6 +100,7 @@ async function abandon(orderId: string, reason: PaymentOutcome): Promise<Payment
   } catch (caught) {
     if (isInconclusive(toApiProblem(caught))) throw caught;
     const order = await fetchOrder(orderId);
+    if (order.processing) throw caught;
     return order.paymentTransactionId ? { kind: "paid", order } : reason;
   }
 }
@@ -114,7 +118,13 @@ async function finish(payment: OpenPayment, save: (id: string) => void): Promise
     save(orderId);
   }
   try {
-    return { kind: "paid", order: await payOrder(orderId, payment.tender) };
+    // The ledger may still be working on it. Asking again joins the same payment.
+    for (let asked = 0; asked < ASK_TIMES; asked++) {
+      if (asked) await new Promise((resolve) => setTimeout(resolve, ASK_EVERY_MS));
+      const order = await payOrder(orderId, payment.tender);
+      if (!order.processing) return { kind: "paid", order };
+    }
+    return { kind: "unknown", message: "Pembayaran masih diproses." };
   } catch (caught) {
     const problem = toApiProblem(caught);
     if (isInconclusive(problem)) throw caught;
@@ -135,7 +145,7 @@ async function attempt(
   setPhase(next);
   try {
     const outcome = await action((orderId) => write({ ...payment, orderId }));
-    window.localStorage.removeItem(slot);
+    if (outcome.kind !== "unknown") window.localStorage.removeItem(slot);
     return outcome;
   } catch (caught) {
     const problem = toApiProblem(caught);

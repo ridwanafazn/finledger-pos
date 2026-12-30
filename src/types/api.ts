@@ -542,6 +542,8 @@ export interface OrderResponse {
     note: string | null;
     at: string;
   }> | null;
+  /** The last change is not settled yet, such as a payment awaiting the ledger. */
+  processing?: boolean;
 }
 
 /** A voucher this buyer has already traded points for. */

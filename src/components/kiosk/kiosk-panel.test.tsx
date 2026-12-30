@@ -48,6 +48,26 @@ describe("paying", () => {
     expect(localStorage.getItem(OPEN_KEY)).toBeNull();
   });
 
+  it("waits while the ledger is still working on it, then shows the journal", async () => {
+    backend.slowPayments = 1;
+    openKiosk();
+    await addRiceAndPay();
+    expect(await cart().findByText(/Rp72\.000 berhasil/, {}, { timeout: 4_000 })).toBeVisible();
+    expect(backend.payments()).toHaveLength(1);
+  });
+
+  it("keeps the purchase open when the ledger takes too long", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    backend.slowPayments = 99;
+    openKiosk();
+    await addRiceAndPay();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(await cart().findByText(/Kami belum tahu apakah Rp72\.000/)).toBeVisible();
+    expect(cart().queryByText(/berhasil/)).toBeNull();
+    expect(localStorage.getItem(OPEN_KEY)).not.toBeNull();
+  });
+
   it("does not claim points have arrived while they are still on their way", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

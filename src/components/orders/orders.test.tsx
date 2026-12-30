@@ -45,6 +45,18 @@ it("pays an order that was left open, once, even when the answer is lost", async
   expect(screen.queryByRole("button", { name: /^Bayar/ })).toBeNull();
 });
 
+it("does not offer to pay again while the ledger is still working on it", async () => {
+  backend.slowPayments = 1;
+  detail();
+  await click(/^Bayar Rp144\.000/);
+  expect(await screen.findByRole("heading", { name: "Pembayaran sedang diproses" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Bayar|Batalkan/ })).toBeNull();
+  await pay();
+  expect(
+    await screen.findByRole("heading", { name: "Sudah dibayar" }, { timeout: 5_000 }),
+  ).toBeVisible();
+});
+
 it("cancels an order that is not paid yet", async () => {
   detail();
   await click("Batalkan pesanan");

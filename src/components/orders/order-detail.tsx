@@ -14,6 +14,7 @@ import { toApiProblem } from "@/lib/api";
 import { formatDateTime, formatMoney, formatTime } from "@/lib/format";
 import {
   cancelOrder,
+  isPaying,
   ORDER_LABEL,
   orderLabel,
   payOrder,
@@ -30,6 +31,9 @@ const REFUND_LABEL: Record<RefundResponse["status"], string> = {
 
 function explain(order: OrderResponse): string {
   const delivery = order.fulfillment === "DELIVERY";
+  if (isPaying(order)) {
+    return "Tidak perlu membayar lagi. Halaman ini berubah sendiri begitu hasilnya pasti.";
+  }
   switch (order.status) {
     case "PENDING_PAYMENT":
       return `Barang disimpan untuk Anda sampai pukul ${formatTime(order.expiresAt).slice(0, 5)}.`;
@@ -118,7 +122,7 @@ function Order({
       <p role="status" className="mt-1 break-words text-ink-700">
         {explain(order)}
       </p>
-      {canAct && order.status === "PENDING_PAYMENT" ? (
+      {canAct && order.status === "PENDING_PAYMENT" && !isPaying(order) ? (
         <Unpaid order={order} onChange={setOrder} onRefused={reload} />
       ) : null}
 

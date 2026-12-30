@@ -45,6 +45,8 @@ export class FakeBackend {
   batches: SettlementResponse[] = [];
   vouchers: VoucherResponse[] = [];
   orders: Array<OrderResponse & { key: string }> = [];
+  /** How many times the next payments are answered with "still being processed". */
+  slowPayments = 0;
   coupons: CouponResponse[] = [];
   usernames = ["customer"];
   passwords = ["customer123", "rahasia123"];
@@ -665,6 +667,10 @@ export class FakeBackend {
     }
     const order = this.orders.find((item) => item.id === id);
     if (!order) return this.problem(config, { status: 404 });
+    if (action === "pay" && this.slowPayments > 0) {
+      this.slowPayments--;
+      return this.ok(config, { ...order, processing: true });
+    }
     if (action === "pay" && !order.paymentTransactionId) {
       if (order.status !== "PENDING_PAYMENT") {
         return this.problem(config, { status: 409, errorCode: "ORDER_EXPIRED", detail: "Batas waktu bayar pesanan ini sudah lewat" });

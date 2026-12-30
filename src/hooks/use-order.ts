@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toApiProblem } from "@/lib/api";
-import { fetchOrder, isMoving } from "@/lib/orders";
+import { fetchOrder, isMoving, isPaying } from "@/lib/orders";
 import type { ApiProblem, OrderResponse } from "@/types/api";
 import { useRepeat } from "./use-page";
 
@@ -30,6 +30,9 @@ export function useOrder(id: string) {
     };
   }, [id, version]);
 
-  useRepeat(reload, order && isMoving(order) ? 15_000 : undefined);
+  useRepeat(
+    reload,
+    !order || !isMoving(order) ? undefined : isPaying(order) ? 3_000 : 15_000,
+  );
   return { order, error, reload, setOrder };
 }

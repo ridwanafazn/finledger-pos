@@ -20,7 +20,15 @@ export const ORDER_LABEL: Record<OrderStatus, string> = {
   REFUNDED: "Uang dikembalikan",
 };
 
-export function orderLabel(order: Pick<OrderResponse, "status" | "fulfillment">) {
+/** The payment was sent and the ledger has not answered yet. */
+export function isPaying(order: Pick<OrderResponse, "status" | "processing">) {
+  return order.status === "PENDING_PAYMENT" && order.processing === true;
+}
+
+export function orderLabel(
+  order: Pick<OrderResponse, "status" | "fulfillment" | "processing">,
+) {
+  if (isPaying(order)) return "Pembayaran sedang diproses";
   if (order.status !== "READY") return ORDER_LABEL[order.status];
   return order.fulfillment === "DELIVERY" ? "Siap diantar" : "Siap diambil";
 }
