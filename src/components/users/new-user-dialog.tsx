@@ -8,14 +8,17 @@ import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
-import { Select } from "@/components/ui/select";
 import { toApiProblem } from "@/lib/api";
 import { newIdempotencyKey } from "@/lib/idempotency";
-import { createUser, ROLE_LABEL, validateUser } from "@/lib/users";
-import type { UserResponse } from "@/types/api";
+import { createUser, validateRoles, validateUser } from "@/lib/users";
+import type { UserResponse, UserRolesRequest } from "@/types/api";
+import { RoleFields } from "./role-fields";
 
-const EMPTY = { username: "", password: "", fullName: "", role: "CUSTOMER" };
-type Errors = ReturnType<typeof validateUser> & { form?: string };
+const EMPTY = { username: "", password: "", fullName: "" };
+type Errors = ReturnType<typeof validateUser> & {
+  roles?: string;
+  form?: string;
+};
 
 export function NewUserDialog({
   onCreated,
@@ -25,6 +28,7 @@ export function NewUserDialog({
   onClose: () => void;
 }) {
   const [values, setValues] = useState(EMPTY);
+  const [roles, setRoles] = useState<UserRolesRequest>({ roles: ["CUSTOMER"] });
   /** Belongs to these values, so repeating them cannot make a second account. */
   const [key, setKey] = useState(newIdempotencyKey);
   const [errors, setErrors] = useState<Errors>({});
@@ -52,8 +56,13 @@ export function NewUserDialog({
     event.preventDefault();
     if (busy) return;
     const username = values.username.trim();
-    const invalid = validateUser(username, values.password);
-    if (invalid.username || invalid.password) return fail(invalid);
+    const invalid = {
+      ...validateUser(username, values.password),
+      roles: validateRoles(roles),
+    };
+    if (invalid.username || invalid.password || invalid.roles) {
+      return fail(invalid);
+    }
 
     setBusy(true);
     setErrors({});
@@ -64,7 +73,7 @@ export function NewUserDialog({
             username,
             password: values.password,
             fullName: values.fullName.trim() || undefined,
-            roles: [values.role],
+            ...roles,
           },
           key,
         ),
@@ -140,25 +149,14 @@ export function NewUserDialog({
                 {...field("fullName")}
               />
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-role">Peran</Label>
-              <Select
-                id="new-role"
-                aria-describedby="role-hint"
-                {...field("role")}
-              >
-                {Object.entries(ROLE_LABEL).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-              <Hint id="role-hint">
-                {values.role === "ADMIN"
-                  ? "Bisa mengembalikan uang, membayar toko, dan mengatur pengguna."
-                  : "Langsung punya dompet berisi saldo dan poin demo."}
-              </Hint>
-            </div>
+            <RoleFields
+              value={roles}
+              error={errors.roles}
+              onChange={(next) => {
+                setRoles(next);
+                setKey(newIdempotencyKey());
+              }}
+            />
           </div>
           <div className="border-t border-border px-5 py-4 sm:px-6">
             <Button

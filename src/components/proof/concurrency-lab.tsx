@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { runConcurrencyBurst, type ConcurrencyBurst } from "@/lib/proof";
+import { toApiProblem } from "@/lib/api";
+import { runConcurrencyBurst } from "@/lib/proof";
+import type { VoucherRaceResponse } from "@/types/api";
 import {
   ProofSection,
   ResultTable,
@@ -14,7 +16,7 @@ import {
 
 export function ConcurrencyLab() {
   const [running, setRunning] = useState(false);
-  const [burst, setBurst] = useState<ConcurrencyBurst | null>(null);
+  const [burst, setBurst] = useState<VoucherRaceResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleRun() {
@@ -25,11 +27,8 @@ export function ConcurrencyLab() {
     try {
       setBurst(await runConcurrencyBurst());
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "Uji konkurensi tidak dapat dijalankan",
-      );
+      const { detail, title } = toApiProblem(caught);
+      setError(detail ?? title);
     } finally {
       setRunning(false);
     }
@@ -43,7 +42,7 @@ export function ConcurrencyLab() {
   return (
     <ProofSection
       title="Kuota lima, dua puluh peminat"
-      description="Dua puluh pemilik berbeda menukar voucher berkuota lima secara bersamaan. Pessimistic lock pada baris voucher harus membuat tepat lima berhasil dan tidak pernah minus."
+      description="Backend menjalankan dua puluh thread; masing-masing menukar voucher berkuota lima dari dompet berbeda pada saat yang sama. Pessimistic lock pada baris voucher harus membuat tepat lima berhasil dan tidak pernah minus."
       action={
         <Button
           onClick={() => void (running ? undefined : handleRun())}
@@ -58,7 +57,7 @@ export function ConcurrencyLab() {
       {burst ? (
         <div className="mt-6 space-y-6">
           <StatList>
-            <StatBox label="Request" value={String(burst.results.length)} />
+            <StatBox label="Percobaan" value={String(burst.results.length)} />
             <StatBox label="Berhasil" value={String(success)} />
             <StatBox label="Ditolak" value={String(rejected)} />
             <StatBox

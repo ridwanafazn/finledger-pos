@@ -74,13 +74,21 @@ export function VoucherSection() {
                 {voucher.description ? (
                   <p className="break-words text-sm">{voucher.description}</p>
                 ) : null}
+                {voucher.discountAmount ? (
+                  <p className="text-sm">
+                    Potongan {formatMoney(voucher.discountAmount, "IDR")} untuk
+                    belanja minimal {formatMoney(voucher.minSpend ?? 0, "IDR")}
+                  </p>
+                ) : null}
                 <p className="text-sm text-ink-500">
                   {formatMoney(voucher.pointsCost, "A_POIN")}, sisa{" "}
                   {voucher.remainingQuota} dari {voucher.totalQuota}
                 </p>
                 {redeemed.has(voucher.id) ? (
                   <p role="status" className="break-words font-semibold">
-                    Kode Anda: {voucher.code}
+                    {voucher.discountAmount
+                      ? "Sudah milik Anda. Pilih di keranjang saat membayar."
+                      : `Kode Anda: ${voucher.code}`}
                   </p>
                 ) : null}
               </div>

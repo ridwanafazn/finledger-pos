@@ -6,7 +6,10 @@ type Copy = { title: string; description?: string };
  * Human-readable copy per backend `errorCode`.
  * Only add entries for codes that have actually been observed from the API.
  */
-const ERROR_COPY: Record<string, Copy> = {};
+const ERROR_COPY: Record<string, Copy> = {
+  READ_ONLY_ACCOUNT: { title: "Akun demo hanya bisa melihat" },
+  TOO_MANY_ATTEMPTS: { title: "Terlalu banyak percobaan masuk" },
+};
 
 const STATUS_COPY: Record<number, Copy> = {
   400: {

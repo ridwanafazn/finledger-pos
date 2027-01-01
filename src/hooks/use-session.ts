@@ -1,7 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { getUsername, hasSession, isAdminSession } from "@/lib/auth";
+import {
+  canShop,
+  getRoles,
+  getUsername,
+  hasRole,
+  hasSession,
+  isAdminSession,
+  isReadOnlySession,
+} from "@/lib/auth";
 
 const subscribe = () => () => {};
 
@@ -17,6 +25,28 @@ export function useHasSession(): boolean | null {
 /** `null` until the client snapshot is known. */
 export function useIsAdmin(): boolean | null {
   return useSyncExternalStore(subscribe, isAdminSession, () => null);
+}
+
+/** `null` until the client snapshot is known. */
+export function useHasRole(...roles: string[]): boolean | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => hasRole(...roles),
+    () => null,
+  );
+}
+
+/** Empty until the client snapshot is known. */
+export function useRoles(): string[] {
+  return useSyncExternalStore(subscribe, getRoles, () => "").split(",");
+}
+
+export function useIsReadOnly(): boolean {
+  return useSyncExternalStore(subscribe, isReadOnlySession, () => false);
+}
+
+export function useCanShop(): boolean {
+  return useSyncExternalStore(subscribe, canShop, () => true);
 }
 
 export function useUsername(): string | null {

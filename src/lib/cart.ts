@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import type { Product } from "@/lib/catalog";
+import { fetchProduct } from "@/lib/catalog";
+import type { ProductResponse as Product } from "@/types/api";
 
 export interface CartLine {
   product: Product;
@@ -28,20 +29,23 @@ export function useCart(): CartLine[] {
 }
 
 export function addToCart(product: Product): void {
-  if (lines.some((line) => line.product.id === product.id)) {
-    changeQty(product.id, 1);
+  if (lines.some((line) => line.product.sku === product.sku)) {
+    changeQty(product.sku, 1);
   } else {
     set([...lines, { product, qty: 1 }]);
   }
 }
+
+/** The most of one product in an order. */
+export const MAX_QTY = 99;
 
 /** A line that reaches zero is removed. */
 export function changeQty(productId: string, delta: number): void {
   set(
     lines
       .map((line) =>
-        line.product.id === productId
-          ? { ...line, qty: line.qty + delta }
+        line.product.sku === productId
+          ? { ...line, qty: Math.min(line.qty + delta, MAX_QTY) }
           : line,
       )
       .filter((line) => line.qty > 0),
@@ -50,10 +54,23 @@ export function changeQty(productId: string, delta: number): void {
 
 /** Takes paid items out and keeps whatever was added in the meantime. */
 export function removePaid(
-  items: Array<{ productId: string; qty: number }>,
+  items: Array<{ sku: string; quantity: number }>,
 ): CartLine[] {
-  items.forEach(({ productId, qty }) => changeQty(productId, -qty));
+  items.forEach(({ sku, quantity }) => changeQty(sku, -quantity));
   return lines;
+}
+
+/** Puts today's prices in the cart, after the backend refused the old total. */
+export async function refreshPrices(): Promise<void> {
+  const products = await Promise.all(
+    lines.map(({ product }) => fetchProduct(product.sku).catch(() => product)),
+  );
+  set(
+    lines.map((line) => ({
+      ...line,
+      product: products.find(({ sku }) => sku === line.product.sku) ?? line.product,
+    })),
+  );
 }
 
 export function clearCart(): void {

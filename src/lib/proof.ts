@@ -1,12 +1,14 @@
 "use client";
 
+import type { AxiosRequestConfig } from "axios";
 import { api, toApiProblem } from "@/lib/api";
-import { getWalletOwnerId } from "@/lib/auth";
+import { getWalletOwnerId, isReadOnlySession } from "@/lib/auth";
 import { MERCHANT_ID } from "@/lib/config";
-import { toBackendDate } from "@/lib/format";
+import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
 import { newIdempotencyKey } from "@/lib/idempotency";
 import type {
   AccountResponse,
+  AuthLoginResponse,
   CheckoutRequest,
   CheckoutResponse,
   Currency,
@@ -14,8 +16,9 @@ import type {
   OutboxSummaryResponse,
   PageResponse,
   ReconciliationRunResponse,
-  VoucherRedemptionResponse,
-  VoucherResponse,
+  StockReconciliationResponse,
+  SystemMetrics,
+  VoucherRaceResponse,
 } from "@/types/api";
 
 export interface BurstResult {
@@ -36,34 +39,43 @@ export interface IdempotencyBurst {
   replay: BurstResult;
 }
 
-export interface ConcurrencyResult {
+/**
+ * Who pays in the idempotency test. The read-only demo admin cannot pay, so the
+ * public demo customer does, with a token of its own that never becomes the
+ * session.
+ */
+async function payer(): Promise<{
   ownerId: string;
-  ok: boolean;
-  status: number;
-  durationMs: number;
-  remainingQuota?: number;
-  errorCode?: string;
-  detail?: string;
+  config: AxiosRequestConfig;
+}> {
+  if (!isReadOnlySession()) {
+    return { ownerId: getWalletOwnerId(), config: { skipErrorToast: true } };
+  }
+  const demo = DEMO_ACCOUNTS.find((account) => account.role === "CUSTOMER")!;
+  const quiet = { skipErrorToast: true, skipAuthRedirect: true };
+  const { data } = await api.post<AuthLoginResponse>(
+    "/auth/login",
+    { username: demo.username, password: demo.password },
+    quiet,
+  );
+  return {
+    ownerId: data.username,
+    config: {
+      ...quiet,
+      headers: { Authorization: `Bearer ${data.accessToken}` },
+    },
+  };
 }
 
-export interface ConcurrencyBurst {
-  voucher: VoucherResponse;
-  results: ConcurrencyResult[];
-}
-
-const PROOF_ACCOUNT_COUNT = 20;
-const PROOF_ACCOUNT_PREFIX = "proof-user-";
-
-function proofOwnerId(index: number): string {
-  return `${PROOF_ACCOUNT_PREFIX}${String(index + 1).padStart(2, "0")}`;
-}
-
-async function fetchBalance(currency: Currency): Promise<number> {
+async function fetchBalance(
+  { ownerId, config }: Awaited<ReturnType<typeof payer>>,
+  currency: Currency,
+): Promise<number> {
   const { data } = await api.get<PageResponse<AccountResponse>>(
     "/ledger/accounts",
     {
-      params: { ownerId: getWalletOwnerId(), currency, size: 1 },
-      skipErrorToast: true,
+      ...config,
+      params: { ownerId, currency, size: 1 },
     },
   );
   return data.content[0]?.balance ?? 0;
@@ -77,10 +89,15 @@ export async function runIdempotencyBurst(
   amount = 1_000,
 ): Promise<IdempotencyBurst> {
   const key = newIdempotencyKey();
-  const before = await fetchBalance("IDR");
+  const wallet = await payer();
+  const send = {
+    ...wallet.config,
+    headers: { ...wallet.config.headers, "X-Idempotency-Key": key },
+  };
+  const before = await fetchBalance(wallet, "IDR");
 
   const payload: CheckoutRequest = {
-    ownerId: getWalletOwnerId(),
+    ownerId: wallet.ownerId,
     merchantId: MERCHANT_ID,
     totalAmount: amount,
     currency: "IDR",
@@ -98,10 +115,7 @@ export async function runIdempotencyBurst(
     Array.from({ length: 5 }, (_, index) => {
       const started = performance.now();
       return api
-        .post<CheckoutResponse>("/ledger/checkout", payload, {
-          headers: { "X-Idempotency-Key": key },
-          skipErrorToast: true,
-        })
+        .post<CheckoutResponse>("/ledger/checkout", payload, send)
         .then((response) => ({
           index,
           ok: true,
@@ -130,10 +144,7 @@ export async function runIdempotencyBurst(
     const { data } = await api.post<CheckoutResponse>(
       "/ledger/checkout",
       payload,
-      {
-        headers: { "X-Idempotency-Key": key },
-        skipErrorToast: true,
-      },
+      send,
     );
     replay = {
       index: -1,
@@ -154,113 +165,40 @@ export async function runIdempotencyBurst(
     };
   }
 
-  const after = await fetchBalance("IDR");
+  const after = await fetchBalance(wallet, "IDR");
   return { key, before, after, results, replay };
 }
 
-/**
- * Creates the proof accounts once, then ignores "already exists" responses.
- * Each account starts with 1.000 A-Poin so repeated runs stay cheap.
- */
-async function ensureProofAccounts(): Promise<void> {
-  try {
-    const { data } = await api.get<PageResponse<AccountResponse>>(
-      "/ledger/accounts",
-      {
-        params: { ownerId: proofOwnerId(0), size: 1 },
-        skipErrorToast: true,
-      },
-    );
-    if (data.content.length > 0) return;
-  } catch {
-    // Fall through to creation when the probe fails.
-  }
-
-  await Promise.allSettled(
-    Array.from({ length: PROOF_ACCOUNT_COUNT }, (_, index) =>
-      api.post(
-        "/ledger/accounts",
-        {
-          ownerId: proofOwnerId(index),
-          accountName: `Proof User ${index + 1}`,
-          accountType: "LIABILITY",
-          currency: "A_POIN",
-          initialBalance: 1_000,
-        },
-        { skipErrorToast: true },
-      ),
-    ),
+/** Twenty wallets race for a new voucher with a quota of five, on the backend. */
+export async function runConcurrencyBurst(): Promise<VoucherRaceResponse> {
+  const { data } = await api.post<VoucherRaceResponse>(
+    "/admin/proofs/voucher-race",
+    undefined,
+    { skipErrorToast: true },
   );
+  return data;
 }
 
-/**
- * Creates a voucher with quota 5, then fires 20 concurrent redemptions from
- * 20 distinct owners. Exactly five must succeed and the quota must reach zero.
- */
-export async function runConcurrencyBurst(): Promise<ConcurrencyBurst> {
-  await ensureProofAccounts();
-
-  const now = Date.now();
-  const startsAt = toBackendDate(new Date(now - 60 * 60 * 1_000));
-  const endsAt = toBackendDate(new Date(now + 60 * 60 * 1_000));
-
-  const { data: created } = await api.post<VoucherResponse>("/vouchers", {
-    code: `PROOF-${now}`,
-    name: "Proof Concurrency",
-    description: "Voucher untuk membuktikan kuota tidak oversell",
-    pointsCost: 1,
-    totalQuota: 5,
-    startsAt,
-    endsAt,
+export async function fetchSystemMetrics(): Promise<SystemMetrics> {
+  const { data } = await api.get<SystemMetrics>("/admin/metrics", {
+    skipErrorToast: true,
   });
-
-  await api.patch(`/vouchers/${created.id}/status`, { status: "ACTIVE" });
-
-  const results = await Promise.all(
-    Array.from({ length: PROOF_ACCOUNT_COUNT }, (_, index) => {
-      const ownerId = proofOwnerId(index);
-      const started = performance.now();
-      return api
-        .post<VoucherRedemptionResponse>(
-          `/vouchers/${created.id}/redeem`,
-          { ownerId },
-          {
-            headers: { "X-Idempotency-Key": newIdempotencyKey() },
-            skipErrorToast: true,
-          },
-        )
-        .then((response) => ({
-          ownerId,
-          ok: true,
-          status: 200,
-          durationMs: performance.now() - started,
-          remainingQuota: response.data.remainingQuota,
-        }))
-        .catch((caught: unknown) => {
-          const problem = toApiProblem(caught);
-          return {
-            ownerId,
-            ok: false,
-            status: problem.status,
-            durationMs: performance.now() - started,
-            errorCode: problem.errorCode,
-            detail: problem.detail ?? problem.title,
-          };
-        });
-    }),
-  );
-
-  const { data: voucher } = await api.get<VoucherResponse>(
-    `/vouchers/${created.id}`,
-  );
-
-  return { voucher, results };
+  return data;
 }
 
 export async function runReconciliation(): Promise<ReconciliationRunResponse> {
   const { data } = await api.post<ReconciliationRunResponse>(
     "/reconciliation/runs",
     { notes: "Proof Center" },
+  );
+  return data;
+}
+
+export async function runStockReconciliation(): Promise<StockReconciliationResponse> {
+  const { data } = await api.post<StockReconciliationResponse>(
+    "/stock/reconciliation",
+    undefined,
+    { skipErrorToast: true },
   );
   return data;
 }

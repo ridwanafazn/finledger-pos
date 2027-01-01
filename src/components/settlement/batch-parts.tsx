@@ -25,7 +25,7 @@ export function Breakdown({
       {[
         ["Penjualan", money(batch.grossAmount)],
         ["Pengembalian", minus(batch.refundAmount)],
-        [`Fee ${formatNumber(batch.feePercent)}%`, minus(batch.feeAmount)],
+        [`Royalti atau fee ${formatNumber(batch.feePercent)}%`, minus(batch.feeAmount)],
       ].map(([label, value]) => (
         <div
           key={label}

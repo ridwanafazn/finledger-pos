@@ -12,7 +12,7 @@ export function SystemPulse() {
   return (
     <ProofSection
       title="Kondisi backend saat ini"
-      description="Metrik diambil server-side dari endpoint Prometheus backend. Angka ini berasal dari JVM, connection pool, HTTP server, dan Kafka yang benar-benar berjalan."
+      description="Angka ini berasal dari JVM, connection pool, HTTP server, dan Kafka yang sedang berjalan, dihitung sejak backend terakhir dinyalakan."
       action={
         <Button variant="outline" onClick={() => void refresh()}>
           Muat ulang
@@ -69,6 +69,7 @@ export function SystemPulse() {
             <StatBox
               label="Event Kafka"
               value={formatNumber(metrics.kafka.listenerCount)}
+              hint={`${formatNumber(metrics.kafka.deadLettered)} gagal diproses`}
             />
             <StatBox
               label="Selisih rekonsiliasi"

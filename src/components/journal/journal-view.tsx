@@ -1,6 +1,11 @@
 import { Fragment } from "react";
 import { formatMoney } from "@/lib/format";
-import { groupJournal, type JournalEntry, type JournalLine } from "@/lib/journal";
+import {
+  groupJournal,
+  type JournalEntry,
+  type JournalLine,
+  type NamedStore,
+} from "@/lib/journal";
 import { cn } from "@/lib/utils";
 import type { Currency } from "@/types/api";
 
@@ -39,12 +44,14 @@ export function JournalView({
   entries,
   ownerId,
   caption,
+  store,
 }: {
   entries: JournalEntry[];
   ownerId: string;
   caption: string;
+  store?: NamedStore | null;
 }) {
-  const groups = groupJournal(entries, ownerId);
+  const groups = groupJournal(entries, ownerId, store);
   const balanced = groups.every((group) => group.difference === 0);
 
   return (

@@ -9,11 +9,16 @@ import { toApiProblem } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import {
   fetchUser,
+  placeNames,
   resetPassword,
   roleNames,
+  rolesOf,
   setUserEnabled,
+  updateRoles,
+  validateRoles,
 } from "@/lib/users";
-import type { UserResponse } from "@/types/api";
+import type { UserResponse, UserRolesRequest } from "@/types/api";
+import { RoleFields } from "./role-fields";
 import { TemporaryPassword } from "./temporary-password";
 
 type Action = "disable" | "reset";
@@ -44,6 +49,9 @@ export function UserDialog({
 }) {
   const self = useUsername() === user.username;
   const [asking, setAsking] = useState<Action | null>(null);
+  /** The roles being edited, or null when they are only shown. */
+  const [roles, setRoles] = useState<UserRolesRequest | null>(null);
+  const [roleError, setRoleError] = useState<string>();
   const [temporary, setTemporary] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +80,28 @@ export function UserDialog({
       );
     } finally {
       setAsking(null);
+      setBusy(false);
+    }
+  }
+
+  async function handleRoles() {
+    if (busy || !roles) return;
+    const invalid = validateRoles(roles);
+    setRoleError(invalid);
+    if (invalid) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await updateRoles(user.id, roles));
+      setRoles(null);
+    } catch (caught) {
+      const { status, detail, title } = toApiProblem(caught);
+      setError(
+        status >= 400 && status < 500
+          ? `Peran tidak berubah. ${detail ?? title}`
+          : "Belum ada jawaban dari backend. Simpan sekali lagi; hasilnya akan sama.",
+      );
+    } finally {
       setBusy(false);
     }
   }
@@ -110,6 +140,7 @@ export function UserDialog({
             {[
               ["Status", user.enabled ? "Aktif" : "Nonaktif"],
               ["Peran", roleNames(user.roles)],
+              ...(placeNames(user) ? [["Lokasi", placeNames(user)]] : []),
               ["Nama", user.fullName || "Belum diisi"],
               ["Email", user.email || "Belum diisi"],
               ["Dibuat", formatDateTime(user.createdAt)],
@@ -129,9 +160,22 @@ export function UserDialog({
           </dl>
           {self ? (
             <p className="mt-4">
-              Ini akun Anda sendiri, jadi tidak bisa dinonaktifkan. Password
+              Ini akun Anda sendiri, jadi tidak bisa dinonaktifkan dan perannya
+              tidak bisa diubah. Password
               diganti lewat halaman Akun.
             </p>
+          ) : null}
+          {roles ? (
+            <div className="mt-5">
+              <RoleFields
+                value={roles}
+                error={roleError}
+                onChange={(next) => {
+                  setRoles(next);
+                  setRoleError(undefined);
+                }}
+              />
+            </div>
           ) : null}
           {error ? (
             <Notice tone="danger" className="mt-4">
@@ -149,7 +193,31 @@ export function UserDialog({
 
         {self ? null : (
           <div className="border-t border-border px-5 py-4 sm:px-6">
-            {asking && user.enabled ? (
+            {roles ? (
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  key="cancel-roles"
+                  variant="outline"
+                  size="lg"
+                  disabled={busy}
+                  onClick={() => {
+                    setRoles(null);
+                    setRoleError(undefined);
+                    setError(null);
+                  }}
+                >
+                  Batal
+                </Button>
+                <Button
+                  key="save-roles"
+                  size="lg"
+                  aria-busy={busy}
+                  onClick={() => void handleRoles()}
+                >
+                  {busy ? "Menyimpan" : "Simpan peran"}
+                </Button>
+              </div>
+            ) : asking && user.enabled ? (
               <>
                 <p id="confirm" className="mb-3 font-semibold">
                   {ACTIONS[asking].question(user.username)}
@@ -183,6 +251,19 @@ export function UserDialog({
               </>
             ) : user.enabled ? (
               <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                  key="roles"
+                  variant="outline"
+                  size="lg"
+                  className="sm:col-span-2"
+                  onClick={() => {
+                    setError(null);
+                    setTemporary(null);
+                    setRoles(rolesOf(user));
+                  }}
+                >
+                  Ubah peran
+                </Button>
                 <Button
                   key="reset"
                   variant="outline"

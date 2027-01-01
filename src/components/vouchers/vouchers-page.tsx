@@ -19,7 +19,7 @@ export function VouchersPage() {
   return (
     <AdminPage
       title="Voucher"
-      intro="Buat hadiah yang bisa ditukar pelanggan dengan A-Poin, dan atur kapan bisa ditukar."
+      intro="Buat hadiah atau potongan belanja yang ditukar pelanggan dengan A-Poin, dan atur kapan bisa ditukar."
       className="max-w-4xl"
     >
       <Vouchers />
@@ -91,6 +91,9 @@ function Vouchers() {
                 </span>
                 <span className="block break-words text-xs">
                   {voucher.code}, {formatMoney(voucher.pointsCost, "A_POIN")}
+                  {voucher.discountAmount
+                    ? `, potongan ${formatMoney(voucher.discountAmount, "IDR")}`
+                    : ""}
                 </span>
               </span>
               <span className="shrink-0 text-right">

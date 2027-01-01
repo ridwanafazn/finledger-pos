@@ -147,7 +147,7 @@ function Users() {
                   </span>
                 ) : null}
               </span>
-              <span className="shrink-0 text-right">
+              <span className="max-w-1/2 text-right">
                 <span className="block text-sm font-semibold">
                   {roleNames(user.roles)}
                 </span>

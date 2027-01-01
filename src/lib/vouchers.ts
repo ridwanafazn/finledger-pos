@@ -34,6 +34,8 @@ export interface VoucherForm {
   name: string;
   description: string;
   points: string;
+  discount: string;
+  minSpend: string;
   quota: string;
   from: string;
   to: string;
@@ -57,6 +59,14 @@ export function validateVoucher(form: VoucherForm, now = new Date()) {
   }
   if (!wholeNumber(form.quota)) {
     errors.quota = "Isi angka bulat dari 1 sampai 1 juta.";
+  }
+  if (form.discount.trim() && !wholeNumber(form.discount)) {
+    errors.discount = "Isi rupiah bulat sampai 1 juta, atau kosongkan.";
+  }
+  if (Number(form.discount) > 0 && !(Number(form.minSpend) > Number(form.discount))) {
+    errors.minSpend = "Harus lebih besar dari potongannya.";
+  } else if (form.minSpend.trim() && !wholeNumber(form.minSpend)) {
+    errors.minSpend = "Isi rupiah bulat sampai 1 juta, atau kosongkan.";
   }
   if (!form.from) errors.from = "Isi waktu mulai.";
   const end = new Date(form.to);

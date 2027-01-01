@@ -18,7 +18,7 @@ export function SettlementPage() {
   return (
     <AdminPage
       title="Pencairan ke toko"
-      intro="Hasil penjualan toko dikumpulkan per periode, dikurangi pengembalian dan fee, lalu dibayar sekali."
+      intro="Hasil penjualan toko dikumpulkan per periode, dikurangi pengembalian dan royalti, lalu dibayar sekali. Royalti waralaba mengikuti perjanjiannya."
       className="max-w-7xl"
     >
       <Settlements />

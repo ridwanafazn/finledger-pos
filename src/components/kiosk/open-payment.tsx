@@ -48,7 +48,7 @@ export function OpenPaymentPanel({
           tabIndex={-1}
           className="text-lg font-bold leading-snug outline-none"
         >
-          Kami belum tahu apakah {formatMoney(payment.request.totalAmount, "IDR")}{" "}
+          Kami belum tahu apakah {formatMoney(payment.request.expectedTotal, "IDR")}{" "}
           sudah terbayar
         </p>
         <p className="mt-1.5 text-ink-700">
