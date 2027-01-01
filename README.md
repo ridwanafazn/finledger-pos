@@ -30,7 +30,7 @@ the store the shopper picked; `NEXT_PUBLIC_MERCHANT_ID` (default `merch-001`) is
    header and the `idempotencyKey` body field.
 5. **Two-sided journal** — the receipt and `/ledger` show where value left and where it landed,
    balanced per currency.
-6. **Proof Center** — a separate `/proof` page with four runnable proofs: idempotency
+6. **Proof Center** — a separate `/proof` page with recorded load and outage results, and four runnable proofs: idempotency
    (5 requests, 1 transaction), concurrency (20 redemptions against quota 5), ledger
    and stock integrity (reconciliation), and live system metrics.
 7. **RFC 7807 errors** — every failure is rendered from the backend problem payload.
@@ -124,7 +124,7 @@ finledger-pos/
 | `/login` | Shopper | JWT sign-in |
 | `/daftar` | Shopper | Create an account; its wallet is ready at once |
 | `/ledger` | Everyone | Transaction history with two-sided journals |
-| `/proof` | Technical reviewer | Runnable evidence for idempotency, concurrency, integrity, metrics |
+| `/proof` | Technical reviewer | Runnable evidence for idempotency, concurrency, integrity, metrics; recorded load and outage results |
 
 `/proof` is linked from the account page.
 
